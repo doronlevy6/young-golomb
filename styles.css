@@ -4504,16 +4504,38 @@ button {
   display: none;
 }
 
-/* iOS Safari zooms into any field smaller than 16px and then stays zoomed, which looks like the app grew past the screen */
-input,
+/* iOS Safari zooms into any field smaller than 16px and then stays zoomed, which looks like the app grew past the screen.
+   !important because several field rules (for example .det-card input) set a size in rem, which drops below 16px
+   when the text-size buttons shrink the page. A field is therefore never smaller than 16px, at any text size. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 select,
 textarea {
-  font-size: max(16px, 1em);
+  font-size: max(16px, 1rem) !important;
 }
 
-.det-card select,
-.det-sheet select {
+/* one tap back to normal size, shown only while the page is zoomed or resized */
+.zoom-reset {
+  position: fixed;
+  inset-inline-start: 0.8rem;
+  bottom: calc(0.8rem + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.7rem 1.1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-strong);
+  color: #fff;
+  font: inherit;
   font-size: 16px;
+  font-weight: 800;
+  box-shadow: 0 8px 20px rgba(10, 40, 70, 0.3);
+  cursor: pointer;
+}
+
+.zoom-reset[hidden] {
+  display: none;
 }
 
 html {

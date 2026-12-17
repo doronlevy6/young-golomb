@@ -79,12 +79,41 @@ function applyScale() {
   }
 }
 
+const zoomReset = document.getElementById("zoom-reset")
+
 function setScale(value) {
   scale = Math.max(SIZE_MIN, Math.min(SIZE_MAX, value))
   applyScale()
+  updateZoomReset()
 }
 
+// The browser's own zoom (iOS keeps it after a tap on a field, or after a native pinch) cannot be
+// undone from script. The known way is to pin the viewport to scale 1 for a moment and then free it.
+function resetBrowserZoom() {
+  const meta = document.querySelector('meta[name="viewport"]')
+  if (!meta) return
+  const original = meta.getAttribute("content")
+  meta.setAttribute("content", `${original}, maximum-scale=1`)
+  setTimeout(() => {
+    meta.setAttribute("content", original)
+    updateZoomReset()
+  }, 350)
+}
+
+function updateZoomReset() {
+  if (!zoomReset) return
+  const browserZoom = window.visualViewport ? window.visualViewport.scale : 1
+  zoomReset.hidden = !(browserZoom > 1.03 || Math.abs(scale - 1) > 0.005)
+}
+
+zoomReset?.addEventListener("click", () => {
+  setScale(1)
+  resetBrowserZoom()
+})
+window.visualViewport?.addEventListener("resize", updateZoomReset)
+
 applyScale()
+updateZoomReset()
 sizeDown?.addEventListener("click", () => setScale(SIZE_STEPS[Math.max(0, nearestStep(scale) - 1)]))
 sizeUp?.addEventListener("click", () =>
   setScale(SIZE_STEPS[Math.min(SIZE_STEPS.length - 1, nearestStep(scale) + 1)]),
@@ -126,7 +155,10 @@ document.addEventListener(
 )
 
 document.addEventListener("touchend", (event) => {
-  if (event.touches.length < 2) pinch = null
+  if (event.touches.length >= 2) return
+  // Letting go lands on a tidy step, so the page never stays at an odd in-between size.
+  if (pinch) setScale(SIZE_STEPS[nearestStep(scale)])
+  pinch = null
 })
 
 document.addEventListener("gesturestart", (event) => {
