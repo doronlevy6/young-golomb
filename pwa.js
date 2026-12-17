@@ -59,7 +59,9 @@ let sizeStep = readStep()
 
 function applySize() {
   const scale = SIZE_STEPS[sizeStep]
-  document.documentElement.style.fontSize = scale === 1 ? "" : `${scale * 100}%`
+  // The buttons multiply a responsive base (see the html rule in styles.css), so the text
+  // fits the screen: a small phone gets a slightly smaller base, a wide screen a bigger one.
+  document.documentElement.style.setProperty("--ui-scale", String(scale))
   localStorage.setItem(SIZE_KEY, String(scale))
   if (sizeDown) sizeDown.disabled = sizeStep === 0
   if (sizeUp) sizeUp.disabled = sizeStep === SIZE_STEPS.length - 1

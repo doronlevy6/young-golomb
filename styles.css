@@ -17,6 +17,9 @@
 
 html {
   -webkit-text-size-adjust: 100%;
+  /* Responsive base: 14px on a very narrow phone, 16px on a regular one, 18px on desktop.
+     --ui-scale is set by the text-size buttons in pwa.js. */
+  font-size: calc(var(--ui-scale, 1) * clamp(14px, 1.2vw + 11.5px, 18px));
 }
 
 * {
