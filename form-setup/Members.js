@@ -2,7 +2,8 @@
 // The Excel file seeds it once. A form submission for a person already on the list only fills
 // their EMPTY fields: an existing value is never overwritten, and a different value is written to
 // the "לבדיקה" column for the admin. A person who is not on the list becomes a new row.
-// The public site only ever sees a few similar names at a time, after both names were typed.
+// The public site gets a names-only index for instant matching. Details are returned only for
+// similar names after both names were typed. Phone numbers never leave the sheet.
 
 const MEMBERS_SHEET_NAME = "פרטי קהילה (פרטי)"
 const MASTER_TAB = "רשימה"
@@ -26,6 +27,7 @@ const MASTER_HEADERS = [
   "סטטוס",
   "לבדיקה",
   "עודכן",
+  "טלפון",
 ]
 const COL = {
   tribe: 0,
@@ -44,6 +46,7 @@ const COL = {
   status: 13,
   notes: 14,
   updated: 15,
+  phone: 16,
 }
 const STATUS_LISTED = "ברשימה"
 const STATUS_NEW = "חדש - ממתין לאישור"
@@ -79,6 +82,7 @@ function prepareMasterSheet(spreadsheet) {
     sheet.getRange(1, 1, 1, MASTER_HEADERS.length).setValues([MASTER_HEADERS]).setFontWeight("bold")
     sheet.setFrozenRows(1)
     sheet.setRightToLeft(true)
+    sheet.getRange(1, COL.phone + 1, sheet.getMaxRows(), 1).setNumberFormat("@")
     const lastRow = sheet.getLastRow()
     if (lastRow > 1) {
       const statusRange = sheet.getRange(2, COL.status + 1, lastRow - 1, 1)
@@ -165,6 +169,12 @@ function pairScore(wantLast, wantFirst, person) {
   return Math.max(straight, swapped)
 }
 
+// Keeps digits, +, - and spaces; at least 7 digits or it is dropped. Stored as text so a leading 0 survives.
+function cleanPhone(value) {
+  const text = String(value == null ? "" : value).replace(/[^\d+\-\s]/g, "").replace(/\s+/g, " ").trim().slice(0, 20)
+  return text.replace(/\D/g, "").length >= 7 ? text : ""
+}
+
 function cleanText(value) {
   return String(value == null ? "" : value)
     .replace(/\s+/g, " ")
@@ -210,6 +220,7 @@ function personFromRow(entry) {
     father: String(v[COL.father]),
     mother: String(v[COL.mother]),
     wife: String(v[COL.wife]),
+    hasPhone: String(v[COL.phone] || "").trim() !== "",
     birth: parseDate(v[COL.birthCode], v[COL.birthText]),
     bar: parseDate(v[COL.barCode], v[COL.barText]),
     yahrzeits: parseYahrzeits(v[COL.yzCode]),
@@ -238,6 +249,7 @@ function findMatches(spreadsheet, last, first) {
       father: person.father,
       mother: person.mother,
       wife: person.wife,
+      hasPhone: person.hasPhone,
       birth: person.birth,
       bar: person.bar,
       yahrzeits: person.yahrzeits,
@@ -266,6 +278,7 @@ function cleanSubmission(payload) {
     father: cleanText(payload.father),
     mother: cleanText(payload.mother),
     wife: cleanText(payload.wife),
+    phone: cleanPhone(payload.phone),
     birth: cleanDate(payload.birth),
     bar: cleanDate(payload.bar),
     yahrzeits: [],
@@ -333,6 +346,15 @@ function mergeIntoRow(row, person) {
   fillText(COL.father, person.father, "שם אבא")
   fillText(COL.mother, person.mother, "שם אמא")
   fillText(COL.wife, person.wife, "שם אשה")
+  if (person.phone) {
+    const currentPhone = String(row[COL.phone] || "").trim()
+    if (!currentPhone) {
+      row[COL.phone] = person.phone
+      changed = true
+    } else if (currentPhone.replace(/\D/g, "") !== person.phone.replace(/\D/g, "")) {
+      notes.push('טלפון: בטופס "' + person.phone + '", ברשימה "' + currentPhone + '"')
+    }
+  }
   fillDate(COL.birthText, COL.birthCode, person.birth, "יום הולדת")
   fillDate(COL.barText, COL.barCode, person.bar, "בר מצווה")
 
@@ -392,6 +414,7 @@ function submitDetails(payload) {
     row[COL.father] = person.father
     row[COL.mother] = person.mother
     row[COL.wife] = person.wife
+    row[COL.phone] = person.phone
     row[COL.birthText] = person.birth ? person.birth.text : ""
     row[COL.birthCode] = dateCode(person.birth)
     row[COL.barText] = person.bar ? person.bar.text : ""
@@ -464,6 +487,17 @@ function eventsResponse() {
   return { ok: true, people }
 }
 
+// A light index for the form, so similar names can be found on the phone without waiting for the server.
+function namesResponse() {
+  const list = readRows(membersSpreadsheet().getSheetByName(MASTER_TAB)).map((entry) => ({
+    ref: entry.row,
+    tribe: String(entry.values[COL.tribe]),
+    last: String(entry.values[COL.last]),
+    first: String(entry.values[COL.first]),
+  }))
+  return { ok: true, names: list }
+}
+
 function doPost(event) {
   let payload = {}
   try {
@@ -478,7 +512,8 @@ function doPost(event) {
       const matches = findMatches(membersSpreadsheet(), payload.last, payload.first)
       return jsonOutput({ ok: true, matches }, {})
     }
-    if (payload.action === "events") return jsonOutput(eventsResponse(payload), {})
+    if (payload.action === "events") return jsonOutput(eventsResponse(), {})
+    if (payload.action === "names") return jsonOutput(namesResponse(), {})
     if (payload.action === "submit") return jsonOutput(submitDetails(payload), {})
     if (payload.action === "import") return jsonOutput(importMaster(payload), {})
     return jsonOutput({ ok: false, error: "action" }, {})

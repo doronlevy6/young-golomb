@@ -3119,6 +3119,7 @@ button {
 }
 
 .det-card input[type="text"],
+.det-card input[type="tel"],
 .det-card input[type="date"],
 .det-card select {
   width: 100%;
@@ -3129,6 +3130,11 @@ button {
   color: var(--ink);
   font: inherit;
   font-size: 1.05rem;
+}
+
+.det-card input[type="tel"] {
+  direction: ltr;
+  text-align: right;
 }
 
 .det-card input:focus,

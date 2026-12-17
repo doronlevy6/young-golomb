@@ -21,6 +21,8 @@ const els = {
   father: $("det-father"),
   mother: $("det-mother"),
   wife: $("det-wife"),
+  phone: $("det-phone"),
+  phoneKnown: $("det-phone-known"),
   match: $("det-match"),
   yahrzeits: $("det-yahrzeits"),
   addYahrzeit: $("det-add-yahrzeit"),
@@ -162,11 +164,15 @@ const state = {
   lookupToken: 0,
   lookupTimer: 0,
   matched: null,
+  names: [],
+  namesLoadedAt: 0,
+  namesPromise: null,
   chosenRef: undefined,
   picker: null,
 }
 
 function init() {
+  readNamesCache()
   els.weekdays.innerHTML = WEEKDAYS.map((day) => `<span>${day}</span>`).join("")
   renderDate("birth")
   renderDate("bar")
@@ -401,9 +407,148 @@ function nameKey() {
   return `${els.last.value.trim()}|${els.first.value.trim()}`
 }
 
+function normalizedNameKey() {
+  return `${normName(els.last.value)}|${normName(els.first.value)}`
+}
+
+/* The public index contains names only. Details still come from lookup after a choice. */
+const NAMES_CACHE_KEY = "golombMemberNamesV1"
+const NAMES_STALE_MS = 60 * 60 * 1000
+
+function readNamesCache() {
+  try {
+    const cached = JSON.parse(localStorage.getItem(NAMES_CACHE_KEY) || "null")
+    if (!cached || !Array.isArray(cached.names)) return
+    state.names = cached.names
+    state.namesLoadedAt = Number(cached.at) || 0
+  } catch {
+    // Private browsing or a full cache should not stop the form working.
+  }
+}
+
+async function loadNames({ force = false } = {}) {
+  if (!force && state.namesLoadedAt && Date.now() - state.namesLoadedAt < NAMES_STALE_MS) return
+  if (state.namesPromise) return state.namesPromise
+  state.namesPromise = post({ action: "names" })
+    .then((response) => {
+      if (!response.ok || !Array.isArray(response.names)) throw new Error("names")
+      state.names = response.names
+      state.namesLoadedAt = Date.now()
+      try {
+        localStorage.setItem(NAMES_CACHE_KEY, JSON.stringify({ at: state.namesLoadedAt, names: state.names }))
+      } catch {
+        // The live index still works without localStorage.
+      }
+    })
+    .catch(() => {
+      // A cached index remains usable offline; lookup will still try the server.
+    })
+    .finally(() => {
+      state.namesPromise = null
+    })
+  return state.namesPromise
+}
+
+/* Same spelling-tolerant matching as the server, ported for instant suggestions. */
+function normName(value) {
+  return String(value || "")
+    .replace(/[֑-ׇ]/g, "")
+    .replace(/[׳'"״`’‘“”.,\-–()]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+}
+
+function editDistance(a, b) {
+  if (a === b) return 0
+  if (!a.length || !b.length) return Math.max(a.length, b.length)
+  let previous = []
+  for (let j = 0; j <= b.length; j += 1) previous.push(j)
+  for (let i = 1; i <= a.length; i += 1) {
+    const current = [i]
+    for (let j = 1; j <= b.length; j += 1) {
+      current.push(Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)))
+    }
+    previous = current
+  }
+  return previous[b.length]
+}
+
+function skeleton(value) {
+  const finals = { "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" }
+  const similar = { "ע": "א", "ט": "ת", "ק": "כ" }
+  return String(value)
+    .split(" ")
+    .map((word) =>
+      word
+        .split("")
+        .map((letter) => finals[letter] || similar[letter] || letter)
+        .filter((letter, i) => i === 0 || (letter !== "י" && letter !== "ו"))
+        .join(""),
+    )
+    .join(" ")
+}
+
+function nameScore(want, have) {
+  if (!want || !have) return 0
+  if (want === have) return 3
+  if (want.indexOf(have + " ") === 0 || have.indexOf(want + " ") === 0) return 3
+  const shortest = Math.min(want.length, have.length)
+  const distance = editDistance(want, have)
+  if (shortest >= 3 && distance <= 1) return 2
+  const wantKey = skeleton(want)
+  const haveKey = skeleton(have)
+  if (shortest >= 3 && wantKey === haveKey) return 2
+  if (shortest >= 4 && editDistance(wantKey, haveKey) <= 1) return 1
+  if (shortest >= 5 && distance <= 2) return 1
+  return 0
+}
+
+function pairScore(wantLast, wantFirst, person) {
+  const haveLast = normName(person.last)
+  const haveFirst = normName(person.first)
+  const straight = nameScore(wantLast, haveLast) && nameScore(wantFirst, haveFirst)
+  const straightScore = straight ? nameScore(wantLast, haveLast) + nameScore(wantFirst, haveFirst) : 0
+  const swappedScore = nameScore(wantLast, haveFirst) && nameScore(wantFirst, haveLast)
+    ? nameScore(wantLast, haveFirst) + nameScore(wantFirst, haveLast) - 0.5
+    : 0
+  let score = Math.max(straightScore, swappedScore)
+  if (!score) {
+    const prefix = (want, have) => (want.length >= 2 && have.indexOf(want) === 0 ? 1 : 0)
+    score = Math.max(
+      prefix(wantLast, haveLast) && prefix(wantFirst, haveFirst) ? 2 : 0,
+      prefix(wantLast, haveFirst) && prefix(wantFirst, haveLast) ? 1.5 : 0,
+    )
+  }
+  return score
+}
+
+function strictExact(person, last = els.last.value, first = els.first.value) {
+  return normName(person.last) === normName(last) && normName(person.first) === normName(first)
+}
+
+function localMatches() {
+  const last = normName(els.last.value)
+  const first = normName(els.first.value)
+  if (!last || !first) return []
+  return state.names
+    .map((person) => ({ ...person, score: pairScore(last, first, person) }))
+    .filter((person) => person.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 5)
+}
+
 function scheduleLookup() {
   clearTimeout(state.lookupTimer)
-  state.lookupTimer = setTimeout(runLookup, 700)
+  state.lookupTimer = setTimeout(runLookup, 250)
+  loadNames()
+}
+
+function showLocalMatches() {
+  if (state.chosenRef > 0 || state.dismissed.has(nameKey())) return false
+  const matches = localMatches()
+  if (!matches.length) return false
+  showMatches(matches, { local: true })
+  return true
 }
 
 async function runLookup() {
@@ -417,19 +562,28 @@ async function runLookup() {
     state.chosenRef = 0
     return
   }
+  if (state.chosenRef > 0) return
   const token = (state.lookupToken += 1)
-  els.match.innerHTML = '<strong class="det-checking">בודקים אם אתם כבר ברשימה...</strong>'
-  els.match.hidden = false
+  if (!showLocalMatches()) {
+    els.match.innerHTML = '<strong class="det-checking">בודקים אם אתם כבר ברשימה...</strong>'
+    els.match.hidden = false
+  }
   try {
     const response = await post({ action: "lookup", last, first })
-    if (token !== state.lookupToken || !response.ok) return
-    if (response.matches && response.matches.length) showMatches(response.matches)
-    else {
+    if (token !== state.lookupToken) return
+    if (!response.ok) throw new Error("lookup")
+    const exact = (response.matches || []).filter((person) => strictExact(person, last, first))
+    if (exact.length === 1) acceptMatch(exact[0], { automatic: true })
+    else if (response.matches && response.matches.length) showMatches(response.matches)
+    else if (localMatches().length) {
+      // Keep the instant cards mounted. Replacing them between mousedown and mouseup loses the click.
+      if (!els.match.querySelector(".det-candidate")) showLocalMatches()
+    } else {
       els.match.innerHTML = '<strong class="det-checking">לא מצאנו שם דומה ברשימה, ממשיכים כחדשים.</strong>'
       state.chosenRef = 0
     }
   } catch {
-    if (token === state.lookupToken) els.match.hidden = true
+    if (token === state.lookupToken && !localMatches().length) els.match.hidden = true
   }
 }
 
@@ -441,11 +595,17 @@ function describe(person) {
   return bits.join(" · ") || "יש לנו רק את השם"
 }
 
-function showMatches(matches) {
-  const exactOnly = matches.length === 1 && matches[0].exact
+function showMatches(matches, { local = false } = {}) {
+  const exactOnly = matches.length === 1 && (local ? strictExact(matches[0]) : matches[0].exact)
   els.match.innerHTML = ""
   const heading = document.createElement("strong")
-  heading.textContent = exactOnly ? "מצאנו אתכם ברשימה. זה אתם?" : "זיהינו שם דומה ברשימה. אחד מהם הוא אתם?"
+  heading.textContent = local
+    ? matches.length === 1
+      ? "מצאנו שם אפשרי. בוחרים אותו כדי לטעון את הפרטים:"
+      : "יש כמה שמות אפשריים. בוחרים אתכם:"
+    : exactOnly
+      ? "מצאנו אתכם ברשימה. זה אתם?"
+      : "זיהינו שם דומה ברשימה. אחד מהם הוא אתם?"
   els.match.append(heading)
 
   const list = document.createElement("div")
@@ -457,11 +617,11 @@ function showMatches(matches) {
     const name = document.createElement("b")
     name.textContent = `${person.first} ${person.last}`
     const details = document.createElement("span")
-    details.textContent = describe(person)
+    details.textContent = local ? "הפרטים הידועים ייטענו אחרי הבחירה" : describe(person)
     const action = document.createElement("em")
-    action.textContent = "זה אני, למלא את הפרטים"
+    action.textContent = local ? "זה אני" : "זה אני, למלא את הפרטים"
     card.append(name, details, action)
-    card.addEventListener("click", () => acceptMatch(person))
+    card.addEventListener("click", () => (local ? chooseName(person) : acceptMatch(person)))
     list.append(card)
   })
   const none = document.createElement("button")
@@ -477,7 +637,45 @@ function showMatches(matches) {
   els.match.hidden = false
 }
 
-function acceptMatch(person) {
+async function chooseName(person) {
+  const token = (state.lookupToken += 1)
+  els.match.innerHTML = '<strong class="det-checking">טוענים את הפרטים הידועים...</strong>'
+  try {
+    const response = await post({ action: "lookup", last: person.last, first: person.first })
+    if (token !== state.lookupToken) return
+    const selected = (response.matches || []).find((item) => item.ref === person.ref)
+    if (selected) acceptMatch(selected)
+    else if (response.matches && response.matches.length) showMatches(response.matches)
+    else acceptMatch(person, { partial: true })
+  } catch {
+    if (token === state.lookupToken) acceptMatch(person, { partial: true })
+  }
+}
+
+function clearFilledDetails() {
+  setTribe("")
+  els.father.value = ""
+  els.mother.value = ""
+  els.wife.value = ""
+  state.birth = null
+  state.bar = null
+  state.yahrzeits = []
+  state.matched = null
+  els.phoneKnown.hidden = true
+  renderDate("birth")
+  renderDate("bar")
+  renderYahrzeits()
+}
+
+function undoMatch() {
+  clearFilledDetails()
+  state.dismissed.add(nameKey())
+  state.chosenRef = 0
+  els.match.hidden = true
+  els.last.focus()
+}
+
+function acceptMatch(person, { automatic = false, partial = false } = {}) {
   state.chosenRef = person.ref || 0
   setTribe(person.tribe === "כהן" || person.tribe === "לוי" ? person.tribe : "")
   els.last.value = person.last
@@ -485,22 +683,34 @@ function acceptMatch(person) {
   els.father.value = person.father || ""
   els.mother.value = person.mother || ""
   els.wife.value = person.wife || ""
+  els.phoneKnown.hidden = !person.hasPhone
   state.birth = person.birth || null
   state.bar = person.bar || null
   state.yahrzeits = (person.yahrzeits || []).map((item) => ({
     who: item.who || "",
     date: { y: item.y || 0, m: item.m, d: item.d },
   }))
+  state.matched = normalizedNameKey()
   renderDate("birth")
   renderDate("bar")
   renderYahrzeits()
   state.dismissed.add(nameKey())
   els.match.innerHTML = ""
   const note = document.createElement("strong")
-  note.textContent = "מעולה, מילאנו את מה שכבר ידוע. נשאר להשלים את מה שחסר ולשלוח."
-  els.match.append(note)
+  note.textContent = partial
+    ? "לא הצלחנו לטעון את יתר הפרטים. אפשר להשלים אותם כאן ולשלוח."
+    : automatic
+      ? "מצאנו אותך ומילאנו את מה שכבר ידוע. נשאר להשלים את מה שחסר ולשלוח."
+      : "מעולה, מילאנו את מה שכבר ידוע. נשאר להשלים את מה שחסר ולשלוח."
+  const undo = document.createElement("button")
+  undo.type = "button"
+  undo.className = "det-link"
+  undo.textContent = "לא אתה? ניקוי המילוי"
+  undo.addEventListener("click", undoMatch)
+  els.match.append(note, undo)
+  els.match.hidden = false
   const firstEmpty = [els.father, els.mother, els.wife].find((input) => !input.value)
-  if (firstEmpty) firstEmpty.focus()
+  if (!automatic && firstEmpty) firstEmpty.focus()
 }
 
 async function post(payload) {
@@ -525,7 +735,9 @@ function resetForm() {
   state.bar = null
   state.yahrzeits = []
   state.chosenRef = undefined
+  state.matched = null
   state.dismissed.clear()
+  els.phoneKnown.hidden = true
   els.match.hidden = true
   els.match.innerHTML = ""
   renderDate("birth")
@@ -544,6 +756,12 @@ async function submitForm(event) {
     ;(last ? els.first : els.last).focus()
     return
   }
+  const phone = els.phone.value.trim()
+  if (phone && phone.replace(/\D/g, "").length < 7) {
+    showError("מספר הטלפון קצר מדי. כותבים מספר מלא, או משאירים ריק.")
+    els.phone.focus()
+    return
+  }
   const payload = {
     action: "submit",
     tribe: state.tribe || "ישראל",
@@ -552,6 +770,7 @@ async function submitForm(event) {
     father: els.father.value,
     mother: els.mother.value,
     wife: els.wife.value,
+    phone,
     match: state.chosenRef === undefined ? null : state.chosenRef,
     birth: state.birth && { ...state.birth, text: dateText(state.birth) },
     bar: state.bar && { ...state.bar, text: dateText(state.bar) },
@@ -568,6 +787,8 @@ async function submitForm(event) {
     els.doneText.textContent = `${first} ${last}, קיבלנו את הפרטים. אם משהו ישתנה, אפשר למלא שוב.`
     els.wrap.hidden = true
     els.done.hidden = false
+    state.namesLoadedAt = 0
+    loadNames({ force: true })
     window.scrollTo({ top: 0, behavior: "smooth" })
   } catch {
     showError("לא הצלחנו לשלוח כרגע. בדקו את החיבור ונסו שוב. הפרטים שמילאתם נשארו בטופס.")
@@ -585,13 +806,12 @@ function bindForm() {
   })
   ;[els.last, els.first].forEach((input) => {
     input.addEventListener("input", () => {
+      state.lookupToken += 1
       els.match.hidden = true
       state.chosenRef = undefined
+      if (state.matched && state.matched !== normalizedNameKey()) clearFilledDetails()
+      showLocalMatches()
       scheduleLookup()
-    })
-    input.addEventListener("change", () => {
-      clearTimeout(state.lookupTimer)
-      runLookup()
     })
   })
   els.addYahrzeit.addEventListener("click", () => {
@@ -1249,6 +1469,7 @@ let warmedUp = false
 function warmUp() {
   if (warmedUp || viewEl.hidden) return
   warmedUp = true
+  loadNames()
   post({ action: "ping" })
     .then(() => loadEvents())
     .catch(() => {
