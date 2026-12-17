@@ -4,6 +4,8 @@ const DATA_URL = `${EXEC_URL}?action=data`
 const FORM_URL = ""
 const STATIC_DATA_URL = "./data/businesses.json"
 const SAMPLE_DATA_URL = "./data/businesses-sample.json"
+const LOCAL_CACHE_KEY = "bizLiveSnapshot.v2"
+const PERIODIC_REFRESH_MS = 60000
 
 const HEADER_ALIASES = {
   name: ["שם העסק", "שם העוסק"],
@@ -43,6 +45,8 @@ const state = {
   loaded: false,
   adminCode: sessionStorage.getItem("bizAdminCode") || "",
   drag: null,
+  stamp: "",
+  refreshing: false,
 }
 
 function mapColumns(headers) {
@@ -368,7 +372,8 @@ function render() {
   const visible = getVisibleBusinesses()
   gridEl.replaceChildren(...visible.map(buildCard))
   emptyEl.hidden = visible.length > 0
-  countEl.textContent = state.businesses.length ? `מוצגים ${visible.length} מתוך ${state.businesses.length}` : ""
+  const counted = state.businesses.length ? `מוצגים ${visible.length} מתוך ${state.businesses.length}` : ""
+  countEl.textContent = state.refreshing && counted ? `${counted} · מתעדכן...` : counted
   renderChips()
 }
 
@@ -380,9 +385,7 @@ function applyData(businesses, isSample) {
 }
 
 async function loadLive() {
-  const payload = await loadJsonp(DATA_URL)
-  if (payload.formUrl) setFormUrl(payload.formUrl)
-  return businessesFromRows(payload.headers, payload.rows, payload.ids)
+  return loadJsonp(DATA_URL)
 }
 
 async function loadLiveWithRetry(attempts = 3) {
@@ -396,6 +399,38 @@ async function loadLiveWithRetry(attempts = 3) {
     }
   }
   throw lastError
+}
+
+// Every source (this browser's last live copy, the baked file, the live server) carries
+// generatedAt. Whatever is newest wins, so an old copy can never hide a newer list.
+function applyPayload(payload, { remember = false } = {}) {
+  if (!payload || !Array.isArray(payload.rows)) return false
+  const stamp = String(payload.generatedAt || "")
+  if (state.stamp && stamp < state.stamp) return false
+  if (payload.formUrl) setFormUrl(payload.formUrl)
+  const businesses = businessesFromRows(payload.headers, payload.rows, payload.ids)
+  if (!businesses.length && state.businesses.length) return false
+  state.stamp = stamp
+  applyData(businesses, false)
+  if (remember) {
+    try {
+      localStorage.setItem(LOCAL_CACHE_KEY, JSON.stringify(payload))
+    } catch {}
+  }
+  return true
+}
+
+function readLocalCopy() {
+  try {
+    return JSON.parse(localStorage.getItem(LOCAL_CACHE_KEY) || "null")
+  } catch {
+    return null
+  }
+}
+
+function setRefreshing(value) {
+  state.refreshing = value
+  render()
 }
 
 function showLoadError() {
@@ -416,9 +451,7 @@ async function loadBaked() {
   const bustedUrl = `${STATIC_DATA_URL}?t=${Date.now()}`
   const response = await fetch(bustedUrl, { cache: "no-store" })
   if (!response.ok) throw new Error(`baked snapshot ${response.status}`)
-  const payload = await response.json()
-  if (payload.formUrl) setFormUrl(payload.formUrl)
-  return businessesFromRows(payload.headers, payload.rows, payload.ids)
+  return response.json()
 }
 
 async function ensureLoaded() {
@@ -439,23 +472,26 @@ async function ensureLoaded() {
   }
 
   gridEl.replaceChildren(el("p", "biz-empty", "טוען עסקים..."))
+  setRefreshing(true)
 
-  // The baked snapshot is same-origin and refreshed every ~15 min by a
-  // GitHub Action, so it works even when a visitor's network blocks Google.
+  // Instant: the last live list this browser saw, then the baked file (refreshed every ~15 min by
+  // a GitHub Action, and it works even when a visitor's network blocks Google). Both are only
+  // placeholders until the live list arrives.
+  applyPayload(readLocalCopy())
   try {
-    const businesses = await loadBaked()
-    if (businesses.length) applyData(businesses, false)
+    applyPayload(await loadBaked())
   } catch {}
 
   try {
-    const businesses = await loadLiveWithRetry()
-    applyData(businesses, false)
+    applyPayload(await loadLiveWithRetry(), { remember: true })
   } catch (error) {
-    console.error("live directory refresh failed, keeping the baked snapshot:", error)
+    console.error("live directory refresh failed, keeping the saved copy:", error)
     if (!state.businesses.length) {
       state.loaded = false
       showLoadError()
     }
+  } finally {
+    setRefreshing(false)
   }
 }
 
@@ -534,8 +570,12 @@ function adminCall(params) {
 }
 
 async function refreshLive() {
-  const businesses = await loadLiveWithRetry()
-  applyData(businesses, false)
+  setRefreshing(true)
+  try {
+    applyPayload(await loadLiveWithRetry(), { remember: true })
+  } finally {
+    setRefreshing(false)
+  }
 }
 
 const ADMIN_HINT = "מצב ניהול: גררו כרטיסים לשינוי סדר, ולחצו על הכפתור האדום למחיקה"
@@ -646,6 +686,27 @@ function init() {
     state.category = chip.dataset.category
     render()
   })
+
+  // Keep the list fresh without a manual reload: when the visitor comes back to the tab (for example
+  // from the Google Form), once more a bit later because the form's trigger takes a few seconds,
+  // and every minute while the tab stays open.
+  let lastAutoRefresh = 0
+  let followUp = 0
+  const autoRefresh = (force = false) => {
+    if (document.visibilityState !== "visible" || viewEl.hidden || !state.loaded) return
+    if (state.drag || pendingAdmin || state.refreshing) return
+    if (!force && Date.now() - lastAutoRefresh < 5000) return
+    lastAutoRefresh = Date.now()
+    refreshLive().catch(() => {})
+  }
+  const onReturn = () => {
+    autoRefresh()
+    clearTimeout(followUp)
+    followUp = setTimeout(() => autoRefresh(true), 15000)
+  }
+  document.addEventListener("visibilitychange", onReturn)
+  window.addEventListener("focus", onReturn)
+  setInterval(() => autoRefresh(true), PERIODIC_REFRESH_MS)
 
   new MutationObserver(() => {
     if (!viewEl.hidden) ensureLoaded()

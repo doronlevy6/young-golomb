@@ -3056,3 +3056,1408 @@ button {
   outline: 3px dashed var(--accent);
   outline-offset: -3px;
 }
+
+/* ---------- family details form ---------- */
+
+.det-card {
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 1.3rem 1.25rem 1.5rem;
+}
+
+.det-card h2 {
+  margin: 0 0 0.3rem;
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: clamp(1.4rem, 3vw, 1.9rem);
+}
+
+.det-lead {
+  margin: 0 0 1.2rem;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+#det-form {
+  display: grid;
+  gap: 1rem;
+}
+
+.det-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.8rem;
+}
+
+@media (max-width: 520px) {
+  .det-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.det-field {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+}
+
+.det-label {
+  font-weight: 700;
+  font-size: 0.95rem;
+}
+
+.det-req {
+  color: var(--error);
+}
+
+.det-hint {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.det-card input[type="text"],
+.det-card input[type="date"],
+.det-card select {
+  width: 100%;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 1.05rem;
+}
+
+.det-card input:focus,
+.det-card select:focus,
+.det-card button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.det-chips {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.det-chip {
+  flex: 1;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--muted);
+  padding: 0.75rem 1rem;
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.05rem;
+  cursor: pointer;
+  transition: background 160ms ease, color 160ms ease;
+}
+
+.det-chip.is-active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.det-date-button {
+  width: 100%;
+  min-height: 3rem;
+  border: 1px dashed var(--line);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.7);
+  color: var(--muted);
+  padding: 0.7rem 1rem;
+  font: inherit;
+  font-size: 1.02rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.det-date-button.has-value {
+  border-style: solid;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.det-yahrzeits {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.det-yz {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+@media (max-width: 520px) {
+  .det-yz {
+    grid-template-columns: 1fr auto;
+  }
+  .det-yz input {
+    grid-column: 1 / -1;
+  }
+}
+
+.det-remove {
+  width: 2.4rem;
+  height: 2.4rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(176, 53, 53, 0.1);
+  color: var(--error);
+  font-size: 1.3rem;
+  cursor: pointer;
+}
+
+.det-link {
+  justify-self: start;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  padding: 0.2rem 0;
+}
+
+.det-link[hidden] {
+  display: none;
+}
+
+.det-submit,
+.det-secondary {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.9rem 1.4rem;
+  font: inherit;
+  font-weight: 700;
+  font-size: 1.05rem;
+  cursor: pointer;
+}
+
+.det-submit {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 8px 16px rgba(20, 90, 150, 0.2);
+}
+
+.det-submit:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.det-secondary {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.det-match {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.9rem 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(38, 159, 105, 0.12);
+  border: 1px solid rgba(38, 159, 105, 0.35);
+}
+
+.det-match[hidden],
+.det-error[hidden],
+.det-done[hidden],
+.det-modal[hidden],
+.det-pane[hidden] {
+  display: none;
+}
+
+.det-match p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.det-match-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.det-error {
+  margin: 0;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(176, 53, 53, 0.1);
+  color: var(--error);
+  font-weight: 700;
+}
+
+.det-trap {
+  position: absolute;
+  inset-inline-start: -9999px;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+}
+
+.det-done {
+  display: grid;
+  justify-items: center;
+  gap: 0.6rem;
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+}
+
+.det-done-mark {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--success);
+  color: #fff;
+  font-size: 2rem;
+}
+
+.det-done p {
+  margin: 0 0 0.6rem;
+  color: var(--muted);
+}
+
+/* date picker sheet */
+
+.det-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  align-items: end;
+  justify-items: center;
+}
+
+.det-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(18, 50, 95, 0.45);
+}
+
+.det-sheet {
+  position: relative;
+  width: min(440px, 100%);
+  max-height: 92vh;
+  overflow: auto;
+  display: grid;
+  gap: 0.8rem;
+  padding: 1rem 1rem 1.2rem;
+  border-radius: 24px 24px 0 0;
+  background: #fff;
+  box-shadow: 0 -12px 40px rgba(12, 54, 97, 0.25);
+}
+
+@media (min-width: 640px) {
+  .det-modal {
+    align-items: center;
+  }
+  .det-sheet {
+    border-radius: 24px;
+  }
+}
+
+.det-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.3rem;
+  padding: 0.25rem;
+  border-radius: 999px;
+  background: var(--accent-soft);
+}
+
+.det-mode {
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  padding: 0.6rem;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.det-mode.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.det-nav {
+  display: grid;
+  grid-template-columns: 2.6rem auto 1fr 1fr auto;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.det-nav-greg {
+  grid-template-columns: 2.6rem 1fr 1fr;
+}
+
+.det-nav-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.det-modal.is-noyear .det-nav-greg,
+.det-modal.is-noyear .det-day small {
+  display: none;
+}
+
+.det-step {
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 0;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.det-weekdays,
+.det-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+  text-align: center;
+}
+
+.det-weekdays {
+  margin-top: 0.6rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.det-day {
+  aspect-ratio: 1;
+  border: 0;
+  border-radius: 12px;
+  background: rgba(21, 92, 153, 0.06);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.det-day:hover {
+  background: var(--accent-soft);
+}
+
+.det-day.is-selected {
+  background: var(--accent);
+  color: #fff;
+}
+
+.det-noyear {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.4rem;
+  color: var(--muted);
+}
+
+.det-greg-result {
+  margin: 0;
+  min-height: 1.5rem;
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+
+.det-sheet-actions {
+  display: flex;
+  justify-content: space-between;
+}
+
+.det-date-button {
+  display: grid;
+  gap: 0.1rem;
+}
+
+.det-date-button small {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.det-day {
+  display: grid;
+  align-content: center;
+  gap: 0;
+  padding: 0.1rem;
+  line-height: 1.15;
+}
+
+.det-day b {
+  font-size: 1rem;
+}
+
+.det-day small {
+  font-size: 0.68rem;
+  font-weight: 500;
+  opacity: 0.75;
+}
+
+.det-candidates {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.det-candidate {
+  display: grid;
+  gap: 0.15rem;
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  border: 1px solid rgba(38, 159, 105, 0.45);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.det-candidate span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.det-candidate em {
+  color: var(--accent);
+  font-style: normal;
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+
+.det-candidate:hover {
+  background: rgba(38, 159, 105, 0.08);
+}
+
+.install-app {
+  margin-inline-start: auto;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  padding: 0.5rem 0.95rem;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.install-app[hidden],
+.install-help[hidden] {
+  display: none;
+}
+
+.install-help {
+  margin: 0.6rem 0 0;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-md);
+  background: rgba(21, 92, 153, 0.1);
+  color: var(--ink);
+  line-height: 1.5;
+  font-size: 0.92rem;
+}
+
+/* ---------- family details: switch, reset, gabbai events ---------- */
+
+.det-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+  max-width: 640px;
+  margin: 0 auto 0.8rem;
+  padding: 0.35rem;
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.7);
+  border: 1px solid var(--line);
+}
+
+.det-switch-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: 0;
+  border-radius: 15px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.det-switch-btn.is-active {
+  background: #fff;
+  box-shadow: 0 6px 18px rgba(12, 54, 97, 0.14);
+}
+
+.det-switch-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 2.3rem;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 1.15rem;
+}
+
+.det-switch-icon svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.det-switch-btn.has-events .det-switch-icon {
+  background: #fef3c7;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
+}
+
+.det-switch-text {
+  display: grid;
+  min-width: 0;
+}
+
+.det-switch-text b {
+  font-size: 1rem;
+}
+
+.det-switch-text small {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.det-switch-btn.has-events .det-switch-text small {
+  color: #92400e;
+  font-weight: 700;
+}
+
+.det-actions {
+  display: grid;
+  gap: 0.6rem;
+}
+
+.det-reset {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  padding: 0.7rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.det-reset:hover {
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+}
+
+.ev {
+  display: grid;
+  gap: 0.9rem;
+  max-width: 1040px;
+  margin: 0 auto;
+}
+
+#details-view.is-wide .det-switch {
+  max-width: 1040px;
+}
+
+.ev[hidden],
+.ev [hidden] {
+  display: none !important;
+}
+
+.ev h2,
+.ev h3 {
+  margin: 0;
+  font-family: "Frank Ruhl Libre", serif;
+}
+
+
+
+
+
+
+.ev-hero {
+  display: grid;
+  gap: 0.9rem;
+  padding: 1.1rem 0.9rem 1rem;
+  background:
+    radial-gradient(circle at 85% -20%, rgba(245, 158, 11, 0.22), transparent 45%),
+    radial-gradient(circle at 10% 120%, rgba(21, 92, 153, 0.14), transparent 45%),
+    var(--paper);
+}
+
+.ev-hero-nav {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ev-hero-title {
+  display: grid;
+  gap: 0.1rem;
+  text-align: center;
+}
+
+.ev-hero-title h2 {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  line-height: 1.15;
+}
+
+.ev-kicker {
+  justify-self: center;
+  padding: 0.12rem 0.7rem;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.ev-date {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.ev-nav {
+  width: 2.6rem;
+  height: 2.6rem;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: #fff;
+  color: var(--accent);
+  font: inherit;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.ev-nav:hover {
+  background: var(--accent-soft);
+}
+
+.ev-today {
+  justify-self: center;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.ev-strip {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.28rem;
+}
+
+.ev-day {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.05rem;
+  min-height: 5.4rem;
+  padding: 0.4rem 0.1rem 0.3rem;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.ev-day-name {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.ev-day-heb {
+  font-size: 1.05rem;
+}
+
+.ev-day-greg {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.ev-day.is-shabbat {
+  background: rgba(21, 92, 153, 0.1);
+}
+
+.ev-day.is-shabbat .ev-day-name {
+  color: var(--accent-strong);
+}
+
+.ev-day.has-events {
+  border-color: rgba(245, 158, 11, 0.7);
+  background: #fffbeb;
+  box-shadow: 0 6px 14px rgba(180, 83, 9, 0.16);
+}
+
+.ev-day.is-today {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ev-day-dots {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1px;
+  min-height: 1rem;
+}
+
+.ev-day-dots .ev-icon {
+  width: 1rem;
+  height: 1rem;
+  background: none;
+}
+
+.ev-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+}
+
+.ev-icon svg {
+  width: 72%;
+  height: 72%;
+}
+
+.ev-icon.is-yahrzeit {
+  background: #fef3c7;
+}
+
+.ev-icon.is-birth {
+  background: #fce7f3;
+}
+
+.ev-icon.is-bar {
+  background: #dbeafe;
+}
+
+.ev-summary {
+  display: grid;
+  gap: 0.45rem;
+  justify-items: center;
+  text-align: center;
+}
+
+.ev-summary:empty {
+  display: none;
+}
+
+.ev-summary-lead {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.ev-tribes {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.ev-chips {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
+}
+
+.ev-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.8rem 0.15rem 0.3rem;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.ev-chip .ev-icon {
+  width: 1.7rem;
+  height: 1.7rem;
+  background: #fff;
+}
+
+.ev-chip.is-yahrzeit {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.ev-chip.is-birth {
+  background: #fce7f3;
+  color: #9d174d;
+}
+
+.ev-chip.is-bar {
+  background: #dbeafe;
+  color: #1e40af;
+}
+
+.ev-list {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.ev-group {
+  padding: 0.2rem 0.9rem 0.5rem;
+  scroll-margin-top: 1rem;
+}
+
+.ev-group-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 0 0.5rem;
+  border-bottom: 1px dashed var(--line);
+}
+
+.ev-group-head b {
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 1.15rem;
+}
+
+.ev-group-head span {
+  color: var(--muted);
+  font-size: 0.88rem;
+}
+
+.ev-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.7rem 0;
+}
+
+.ev-row + .ev-row {
+  border-top: 1px solid rgba(21, 92, 153, 0.1);
+}
+
+.ev-row-body {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 0.05rem;
+}
+
+.ev-row-body b {
+  font-size: 1.08rem;
+}
+
+.ev-row-body span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.ev-row.is-yahrzeit .ev-row-body span {
+  color: #92400e;
+}
+
+.ev-row.is-birth .ev-row-body span {
+  color: #9d174d;
+}
+
+.ev-row.is-bar .ev-row-body span {
+  color: #1e40af;
+}
+
+.ev-tribe {
+  flex: none;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  background: rgba(21, 92, 153, 0.08);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.ev-tribe.is-cohen {
+  background: #fde68a;
+  color: #78350f;
+}
+
+.ev-tribe.is-levi {
+  background: #bae6fd;
+  color: #075985;
+}
+
+.ev-empty,
+.ev-loading {
+  display: grid;
+  gap: 0.3rem;
+  justify-items: center;
+  padding: 1.6rem 1rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.ev-empty p {
+  margin: 0;
+}
+
+.ev-empty-mark {
+  font-size: 2.2rem;
+}
+
+.ev-month {
+  display: grid;
+  gap: 0.6rem;
+  padding: 1rem 0.9rem;
+}
+
+.ev-month-list {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.ev-week {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ev-week.has-events {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: #fffbeb;
+}
+
+.ev-week.is-current {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ev-week-label {
+  display: grid;
+}
+
+.ev-week-label small {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.ev-week-marks {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: var(--muted);
+}
+
+.ev-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.ev-mark .ev-icon {
+  width: 1.8rem;
+  height: 1.8rem;
+}
+
+.ev-foot {
+  display: flex;
+  justify-content: center;
+  gap: 1.4rem;
+  padding-bottom: 0.5rem;
+}
+
+@media (max-width: 380px) {
+  .det-switch-text small {
+    display: none;
+  }
+}
+
+/* ---------- events: banner, modes, month calendar, year grid ---------- */
+
+.ev-banner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  padding: 0.9rem 1rem;
+  border: 1px solid rgba(245, 158, 11, 0.7);
+  border-radius: 22px;
+  background: linear-gradient(135deg, #fff7d6 0%, #ffe9a8 55%, #ffd77a 100%);
+  color: #5b3410;
+  font: inherit;
+  text-align: start;
+  box-shadow: 0 14px 34px rgba(180, 83, 9, 0.22);
+  cursor: pointer;
+}
+
+.ev-banner[hidden] {
+  display: none;
+}
+
+.ev-banner-glow {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.8);
+  box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+  animation: ev-glow 2.4s ease-out infinite;
+}
+
+.ev-banner-glow svg {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+@keyframes ev-glow {
+  0% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 14px rgba(245, 158, 11, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ev-banner-glow {
+    animation: none;
+  }
+}
+
+.ev-banner-body {
+  display: grid;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.ev-banner-body small {
+  color: #92400e;
+  font-weight: 700;
+}
+
+.ev-banner-body b {
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 1.3rem;
+  line-height: 1.2;
+}
+
+.ev-banner-names {
+  font-size: 0.95rem;
+}
+
+.ev-banner .ev-chips {
+  justify-content: flex-start;
+}
+
+.ev-banner-go {
+  flex: none;
+  font-size: 1.8rem;
+  line-height: 1;
+  color: #92400e;
+}
+
+.ev-modes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.3rem;
+  width: min(100%, 22rem);
+  margin: 0 auto;
+  padding: 0.3rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.75);
+  border: 1px solid var(--line);
+}
+
+.ev-mode {
+  padding: 0.5rem 0.6rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.ev-mode.is-active {
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 6px 14px rgba(21, 92, 153, 0.3);
+}
+
+.ev-status {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--muted);
+  text-align: center;
+}
+
+.ev-status[hidden] {
+  display: none;
+}
+
+.ev-kicker.is-now {
+  background: #f59e0b;
+  color: #fff;
+}
+
+.ev-split {
+  display: grid;
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.ev-cal {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem 0.7rem 0.9rem;
+}
+
+.ev-cal-week,
+.ev-cal-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 0.25rem;
+}
+
+.ev-cal-week span {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 800;
+  text-align: center;
+}
+
+.ev-cal-week .is-shabbat {
+  color: var(--accent-strong);
+}
+
+.ev-cell {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 0.05rem;
+  min-height: 4.3rem;
+  padding: 0.3rem 0.05rem 0.2rem;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  color: var(--ink);
+  font: inherit;
+}
+
+.ev-cell.is-blank {
+  background: transparent;
+}
+
+.ev-cell-heb {
+  font-size: 1.02rem;
+}
+
+.ev-cell-greg {
+  color: var(--muted);
+  font-size: 0.72rem;
+}
+
+.ev-cell.is-shabbat {
+  background: rgba(21, 92, 153, 0.1);
+}
+
+.ev-cell.has-events {
+  border-color: rgba(245, 158, 11, 0.75);
+  background: #fffbeb;
+  box-shadow: 0 5px 12px rgba(180, 83, 9, 0.16);
+  cursor: pointer;
+}
+
+.ev-cell.is-today {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ev-cell.has-aliyah {
+  border-color: rgba(245, 158, 11, 0.55);
+}
+
+.ev-cell .ev-day-dots {
+  min-height: 0.95rem;
+}
+
+.ev-star {
+  position: absolute;
+  top: 1px;
+  inset-inline-start: 4px;
+  color: #d97706;
+  font-size: 0.7rem;
+  line-height: 1;
+}
+
+.ev-legend {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-align: center;
+}
+
+.ev-legend .ev-star {
+  position: static;
+  font-size: 0.85rem;
+}
+
+.ev-aliyah-note {
+  margin: 0;
+  padding: 0.45rem 0 0.1rem;
+  color: #92400e;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.ev-year-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.6rem;
+}
+
+.ev-ymonth {
+  display: grid;
+  gap: 0.25rem;
+  justify-items: start;
+  min-height: 6.4rem;
+  padding: 0.8rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.ev-ymonth:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(12, 54, 97, 0.14);
+}
+
+.ev-ymonth-name {
+  font-family: "Frank Ruhl Libre", serif;
+  font-size: 1.2rem;
+}
+
+.ev-ymonth small {
+  color: var(--muted);
+}
+
+.ev-ymonth .ev-week-marks {
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.ev-ymonth.has-events {
+  border-color: rgba(245, 158, 11, 0.65);
+  background: #fffbeb;
+}
+
+.ev-ymonth.is-now {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ev-quiet {
+  color: var(--muted);
+}
+
+@media (min-width: 720px) {
+  .ev-year-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  .ev-strip {
+    gap: 0.5rem;
+  }
+
+  .ev-day {
+    min-height: 6.4rem;
+  }
+
+  .ev-cell {
+    min-height: 5.2rem;
+  }
+
+  .ev-cell-heb {
+    font-size: 1.15rem;
+  }
+
+  .ev-cal-grid,
+  .ev-cal-week {
+    gap: 0.4rem;
+  }
+}
+
+@media (min-width: 900px) {
+  .ev-split {
+    grid-template-columns: 1.5fr 1fr;
+  }
+
+  .ev-year-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+
+  #ev-month-view {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 0.9rem;
+    align-items: start;
+  }
+
+  #ev-month-view[hidden] {
+    display: none;
+  }
+
+  #ev-month-view .ev-list {
+    position: sticky;
+    top: 0.6rem;
+  }
+}

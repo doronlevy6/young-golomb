@@ -203,7 +203,8 @@ function approvedEntries() {
     .filter(
       (entry) =>
         approvedCol >= 0 &&
-        APPROVED_VALUES.includes(String(entry.values[approvedCol]).trim().toLowerCase()),
+        (APPROVED_VALUES.includes(String(entry.values[approvedCol]).trim().toLowerCase()) ||
+          (String(entry.values[approvedCol]).trim() === "" && String(entry.values[0]) !== "")),
     )
     .sort((a, b) => entryOrder(a, orderCol) - entryOrder(b, orderCol))
   return { headers, entries }
@@ -215,13 +216,14 @@ function dataResponse(params) {
   if (!payload) {
     const { headers, entries } = approvedEntries()
     payload = JSON.stringify({
+      generatedAt: new Date().toISOString(),
       formUrl: getFormUrl(),
       headers,
       rows: entries.map((entry) => entry.values),
       ids: entries.map((entry) => entry.row),
     })
     try {
-      cache.put(CACHE_KEY, payload, 60)
+      cache.put(CACHE_KEY, payload, 300)
     } catch (error) {
       console.error("cache put failed: " + error)
     }
@@ -281,6 +283,8 @@ function purgeMarkedRows(sheet) {
 function adminResponse(params) {
   if (params.code !== ADMIN_CODE) return jsonOutput({ ok: false, error: "code" }, params)
   if (params.action === "check") return jsonOutput({ ok: true }, params)
+  if (params.action === "diag") return jsonOutput(diagnostics(), params)
+  if (params.action === "repair") return jsonOutput(Object.assign({ ok: true }, repairResponses()), params)
   if (params.action === "purge") {
     const purged = purgeMarkedRows(getResponsesSheet().sheet)
     clearDataCache()
@@ -317,6 +321,64 @@ function adminResponse(params) {
   return jsonOutput({ ok: false, error: "action" }, params)
 }
 
+function diagnostics() {
+  const props = PropertiesService.getScriptProperties()
+  const sheetId = props.getProperty("SHEET_ID")
+  const form = FormApp.openById(props.getProperty("FORM_ID"))
+  const responses = form.getResponses()
+  const { spreadsheet, sheets } = getResponsesSheet()
+  const tabs = sheets.map((sheet) => {
+    const lastRow = sheet.getLastRow()
+    const lastCol = sheet.getLastColumn()
+    const values = lastRow > 0 ? sheet.getRange(1, 1, lastRow, Math.max(lastCol, 1)).getValues() : []
+    const headers = (values[0] || []).map(String)
+    const nameCol = headers.indexOf("שם העסק")
+    const approvedCol = headers.indexOf(APPROVED_HEADER)
+    return {
+      name: sheet.getName(),
+      rows: lastRow,
+      map: values.slice(1).map((row, i) => ({
+        row: i + 2,
+        stamp: String(row[0]).slice(0, 24),
+        name: nameCol >= 0 ? String(row[nameCol]) : "",
+        approved: approvedCol >= 0 ? String(row[approvedCol]) : "",
+        filled: row.filter((cell) => String(cell) !== "").length,
+      })),
+      tail: values.slice(1).slice(-4).map((row) => ({
+        name: nameCol >= 0 ? String(row[nameCol]) : "",
+        approved: approvedCol >= 0 ? String(row[approvedCol]) : "(no column)",
+        stamp: String(row[0]),
+      })),
+    }
+  })
+  let destination = ""
+  try {
+    destination = form.getDestinationId()
+  } catch (error) {
+    destination = "error: " + error
+  }
+  return {
+    ok: true,
+    sheetIdMatchesForm: destination === sheetId,
+    formTitle: form.getTitle(),
+    acceptingResponses: form.isAcceptingResponses(),
+    publishedUrl: form.getPublishedUrl(),
+    cachedFormUrl: props.getProperty("FORM_URL"),
+    sameUrl: form.getPublishedUrl() === props.getProperty("FORM_URL"),
+    spreadsheetName: spreadsheet.getName(),
+    spreadsheetUrl: spreadsheet.getUrl(),
+    formEditUrl: form.getEditUrl(),
+    formResponses: responses.length,
+    lastResponse: responses.length ? String(responses[responses.length - 1].getTimestamp()) : "",
+    triggers: ScriptApp.getProjectTriggers().map((trigger) => ({
+      handler: trigger.getHandlerFunction(),
+      source: String(trigger.getTriggerSource()),
+      event: String(trigger.getEventType()),
+    })),
+    tabs,
+  }
+}
+
 function doGet(event) {
   const params = (event && event.parameter) || {}
   if (!PropertiesService.getScriptProperties().getProperty("SHEET_ID")) ensureSetup()
@@ -331,6 +393,53 @@ function getResponsesSheet() {
   const sheets = spreadsheet.getSheets()
   const withRows = sheets.filter((sheet) => sheet.getLastRow() > 0)
   return { spreadsheet, sheet: withRows[0] || null, sheets }
+}
+
+// The response row is found by its timestamp, not by getLastRow(): stray formatting or
+// leftovers below the data make getLastRow() point at an empty row (bug seen 2026-12-17).
+function findResponseRow(sheet, response) {
+  const lastRow = sheet.getLastRow()
+  if (lastRow < 2) return 0
+  const stamps = sheet.getRange(2, 1, lastRow - 1, 1).getValues().map((row) => row[0])
+  if (response) {
+    const time = response.getTimestamp().getTime()
+    for (let i = stamps.length - 1; i >= 0; i -= 1) {
+      const stamp = stamps[i]
+      if (stamp instanceof Date && Math.abs(stamp.getTime() - time) < 5000) return i + 2
+    }
+  }
+  for (let i = stamps.length - 1; i >= 0; i -= 1) {
+    if (stamps[i] !== "") return i + 2
+  }
+  return 0
+}
+
+// One-off cleanup: approve real responses that missed their mark, and delete empty rows
+// (no timestamp, no business name) that only held a stray mark.
+function repairResponses() {
+  const { sheet } = getResponsesSheet()
+  const lastRow = sheet.getLastRow()
+  if (lastRow < 2) return { approved: 0, deleted: 0 }
+  const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0].map(String)
+  const nameCol = headers.indexOf("שם העסק")
+  const approvedCol = headers.indexOf(APPROVED_HEADER)
+  const values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getValues()
+  let approved = 0
+  let deleted = 0
+  for (let i = values.length - 1; i >= 0; i -= 1) {
+    const row = values[i]
+    const hasStamp = String(row[0]) !== ""
+    const hasName = nameCol >= 0 && String(row[nameCol]).trim() !== ""
+    if (!hasStamp && !hasName) {
+      sheet.deleteRow(i + 2)
+      deleted += 1
+    } else if (hasStamp && approvedCol >= 0 && String(row[approvedCol]).trim() === "") {
+      sheet.getRange(i + 2, approvedCol + 1).setValue("כן")
+      approved += 1
+    }
+  }
+  clearDataCache()
+  return { approved, deleted }
 }
 
 function onFormSubmitShare(event) {
@@ -361,7 +470,8 @@ function onFormSubmitShare(event) {
     approvedCol = sheet.getLastColumn() + 1
     sheet.getRange(1, approvedCol).setValue(APPROVED_HEADER)
   }
-  sheet.getRange(sheet.getLastRow(), approvedCol).setValue("כן")
+  const responseRow = findResponseRow(sheet, event && event.response)
+  if (responseRow) sheet.getRange(responseRow, approvedCol).setValue("כן")
 
   sheets.forEach((candidate) => {
     if (candidate.getSheetId() !== sheet.getSheetId() && candidate.getLastRow() === 0) {

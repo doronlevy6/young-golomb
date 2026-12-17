@@ -11,6 +11,8 @@ PAGES_URL="https://doronlevy6.github.io/young-golomb/"
 
 node --check --input-type=module < app.js
 node --check --input-type=module < directory.js
+node --check --input-type=module < members.js
+node --check --input-type=module < pwa.js
 bash -n "$0"
 
 DATA_ENDPOINT="https://script.google.com/macros/s/AKfycby2BP4KiA4I6GVrvRgY-OoCrw9JSsEmcI45Wxh91PXGOwHmI4w5y6E0hL2JekJfz7zu4Q/exec?action=data"
@@ -36,6 +38,8 @@ path = Path("index.html")
 text = path.read_text()
 text = re.sub(r'(app\.js\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
 text = re.sub(r'(directory\.js\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
+text = re.sub(r'(members\.js\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
+text = re.sub(r'(pwa\.js\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
 text = re.sub(r'(styles\.css\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
 path.write_text(text)
 PY

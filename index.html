@@ -44,14 +44,20 @@
     />
     <link rel="canonical" href="https://doronlevy6.github.io/young-golomb/" />
     <link rel="icon" href="./assets/gabao-only.png?v=20260409-2" type="image/png" />
-    <link rel="apple-touch-icon" href="./assets/gabao-only.png?v=20260409-2" />
+    <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <meta name="theme-color" content="#155c99" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="גולומב" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700&family=Heebo:wght@400;500;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./styles.css?v=20261007092509" />
+    <link rel="stylesheet" href="./styles.css?v=20261217173438" />
   </head>
   <body>
     <div class="page-shell">
@@ -63,7 +69,12 @@
             <p class="eyebrow">245 / 42</p>
           </div>
           <span class="status-pill" id="data-status">טוען...</span>
+          <button id="install-app" class="install-app" type="button" hidden>התקנה כאפליקציה</button>
         </div>
+        <p id="install-help" class="install-help" hidden>
+          באייפון: לוחצים על כפתור השיתוף בתחתית Safari, ואז על "הוסף למסך הבית". באנדרואיד: בתפריט
+          הדפדפן בוחרים "התקנת אפליקציה".
+        </p>
       </header>
 
       <main class="main-shell">
@@ -76,6 +87,9 @@
           </button>
           <button class="mode-tab" type="button" data-tab="business">
             עסקים בקהילת גולומב
+          </button>
+          <button class="mode-tab" type="button" data-tab="details">
+            פרטי משפחה
           </button>
         </div>
 
@@ -125,6 +139,210 @@
           </p>
           <div id="biz-grid" class="biz-grid"></div>
           <p id="biz-empty" class="biz-empty" hidden>לא נמצאו עסקים שמתאימים לחיפוש.</p>
+        </section>
+
+        <section id="details-view" class="tab-view" hidden>
+          <div class="det-switch" role="tablist" aria-label="תצוגה">
+            <button id="det-tab-form" class="det-switch-btn is-active" type="button" role="tab" aria-selected="true" data-pane="form">
+              <span class="det-switch-icon" aria-hidden="true">✎</span>
+              <span class="det-switch-text"><b>מילוי פרטים</b><small>טופס קצר למשפחה</small></span>
+            </button>
+            <button id="det-tab-events" class="det-switch-btn" type="button" role="tab" aria-selected="false" data-pane="events">
+              <span class="det-switch-icon" id="ev-switch-icon" aria-hidden="true"></span>
+              <span class="det-switch-text"><b>אירועים קרובים</b><small id="ev-switch-sub">מי חוגג בשבת הקרובה</small></span>
+            </button>
+          </div>
+
+          <section id="det-pane-form" class="panel det-card">
+            <div id="det-form-wrap">
+              <h2>פרטי משפחה לקהילה</h2>
+              <p class="det-lead">
+                ממלאים פעם אחת, בערך דקה. אפשר להשאיר ריק כל מה שלא זמין עכשיו.
+              </p>
+
+              <form id="det-form" novalidate autocomplete="off">
+                <div class="det-field">
+                  <span class="det-label">שבט</span>
+                  <div id="det-tribe" class="det-chips" role="group" aria-label="שבט">
+                    <button type="button" class="det-chip" data-tribe="כהן" aria-pressed="false">כהן</button>
+                    <button type="button" class="det-chip" data-tribe="לוי" aria-pressed="false">לוי</button>
+                  </div>
+                  <span class="det-hint">ישראל: משאירים ללא בחירה. לחיצה נוספת מבטלת בחירה.</span>
+                </div>
+
+                <div class="det-row">
+                  <label class="det-field">
+                    <span class="det-label">שם משפחה <b class="det-req">*</b></span>
+                    <input id="det-last" name="last" type="text" required enterkeyhint="next" />
+                  </label>
+                  <label class="det-field">
+                    <span class="det-label">שם פרטי <b class="det-req">*</b></span>
+                    <input id="det-first" name="first" type="text" required enterkeyhint="next" />
+                  </label>
+                </div>
+
+                <div id="det-match" class="det-match" hidden aria-live="polite"></div>
+
+                <div class="det-row">
+                  <label class="det-field">
+                    <span class="det-label">שם אבא</span>
+                    <input id="det-father" name="father" type="text" />
+                  </label>
+                  <label class="det-field">
+                    <span class="det-label">שם אמא</span>
+                    <input id="det-mother" name="mother" type="text" />
+                  </label>
+                </div>
+
+                <label class="det-field">
+                  <span class="det-label">שם האשה</span>
+                  <input id="det-wife" name="wife" type="text" />
+                  <span class="det-hint">שמה, ואחריו בת מי: שם האב ושם האם. למשל: מאיה בת יוסף ודליה</span>
+                </label>
+
+                <div class="det-row">
+                  <div class="det-field">
+                    <span class="det-label">יום הולדת עברי</span>
+                    <div id="det-birth" class="det-date" data-kind="birth"></div>
+                  </div>
+                  <div class="det-field">
+                    <span class="det-label">בר מצווה</span>
+                    <div id="det-bar" class="det-date" data-kind="bar"></div>
+                  </div>
+                </div>
+
+                <div class="det-field">
+                  <span class="det-label">יארצייטים</span>
+                  <div id="det-yahrzeits" class="det-yahrzeits"></div>
+                  <button id="det-add-yahrzeit" class="det-link" type="button">+ הוספת יארצייט</button>
+                </div>
+
+                <input id="det-website" class="det-trap" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true" />
+
+                <p id="det-error" class="det-error" role="alert" hidden></p>
+                <div class="det-actions">
+                  <button id="det-submit" class="det-submit" type="submit">שליחה</button>
+                  <button id="det-reset" class="det-reset" type="button">
+                    <span aria-hidden="true">↺</span> איפוס הטופס
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div id="det-done" class="det-done" hidden>
+              <div class="det-done-mark" aria-hidden="true">✓</div>
+              <h2>תודה, הפרטים התקבלו</h2>
+              <p id="det-done-text"></p>
+              <button id="det-again" class="det-secondary" type="button">מילוי עבור אדם נוסף</button>
+            </div>
+          </section>
+
+          <section id="det-pane-events" class="ev" hidden>
+            <button id="ev-banner" class="ev-banner" type="button" hidden></button>
+
+            <div class="ev-modes" role="tablist" aria-label="סוג תצוגה">
+              <button class="ev-mode is-active" type="button" role="tab" aria-selected="true" data-mode="week">שבוע</button>
+              <button class="ev-mode" type="button" role="tab" aria-selected="false" data-mode="month">חודש</button>
+              <button class="ev-mode" type="button" role="tab" aria-selected="false" data-mode="year">שנה</button>
+            </div>
+
+            <p id="ev-status" class="ev-status" role="status" hidden></p>
+
+            <div id="ev-week-view">
+              <div class="panel ev-hero">
+                <div class="ev-hero-nav">
+                  <button id="ev-prev" class="ev-nav" type="button" aria-label="שבת קודמת">›</button>
+                  <div class="ev-hero-title">
+                    <span id="ev-kicker" class="ev-kicker"></span>
+                    <h2 id="ev-title"></h2>
+                    <span id="ev-date" class="ev-date"></span>
+                  </div>
+                  <button id="ev-next" class="ev-nav" type="button" aria-label="שבת הבאה">‹</button>
+                </div>
+                <button id="ev-today" class="ev-today" type="button" hidden>חזרה לשבת הקרובה</button>
+                <div id="ev-strip" class="ev-strip"></div>
+                <div id="ev-summary" class="ev-summary"></div>
+              </div>
+
+              <div class="ev-split">
+                <div id="ev-list" class="ev-list" aria-live="polite"></div>
+                <div class="panel ev-month">
+                  <h3>השבתות הקרובות</h3>
+                  <div id="ev-month" class="ev-month-list"></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="ev-month-view" hidden>
+              <div class="panel ev-cal">
+                <div class="ev-hero-nav">
+                  <button id="ev-m-prev" class="ev-nav" type="button" aria-label="חודש קודם">›</button>
+                  <div class="ev-hero-title">
+                    <h2 id="ev-m-title"></h2>
+                    <span id="ev-m-sub" class="ev-date"></span>
+                  </div>
+                  <button id="ev-m-next" class="ev-nav" type="button" aria-label="חודש הבא">‹</button>
+                </div>
+                <button id="ev-m-today" class="ev-today" type="button" hidden>חזרה לחודש הנוכחי</button>
+                <div id="ev-m-weekdays" class="ev-cal-week"></div>
+                <div id="ev-m-grid" class="ev-cal-grid"></div>
+                <p class="ev-legend"><span class="ev-star">✦</span> שבת שבה עולים לתורה בעלי אירוע מהשבוע שאחריה</p>
+              </div>
+              <div id="ev-m-list" class="ev-list"></div>
+            </div>
+
+            <div id="ev-year-view" hidden>
+              <div class="panel ev-hero">
+                <div class="ev-hero-nav">
+                  <button id="ev-y-prev" class="ev-nav" type="button" aria-label="שנה קודמת">›</button>
+                  <div class="ev-hero-title">
+                    <h2 id="ev-y-title"></h2>
+                    <span id="ev-y-sub" class="ev-date"></span>
+                  </div>
+                  <button id="ev-y-next" class="ev-nav" type="button" aria-label="שנה הבאה">‹</button>
+                </div>
+                <button id="ev-y-today" class="ev-today" type="button" hidden>חזרה לשנה הנוכחית</button>
+                <div id="ev-y-summary" class="ev-summary"></div>
+              </div>
+              <div id="ev-y-grid" class="ev-year-grid"></div>
+            </div>
+
+            <div class="ev-foot">
+              <button id="ev-refresh" class="det-link" type="button">↻ רענון</button>
+            </div>
+          </section>
+
+          <div id="det-modal" class="det-modal" hidden>
+            <div class="det-backdrop" data-close></div>
+            <div class="det-sheet" role="dialog" aria-modal="true" aria-label="בחירת תאריך">
+              <div class="det-nav">
+                <span class="det-nav-label">עברי</span>
+                <button type="button" class="det-step" data-step="1" aria-label="חודש הבא">‹</button>
+                <select id="det-month" aria-label="חודש עברי"></select>
+                <select id="det-year" aria-label="שנה עברית"></select>
+                <button type="button" class="det-step" data-step="-1" aria-label="חודש קודם">›</button>
+              </div>
+              <div class="det-nav det-nav-greg" id="det-nav-greg">
+                <span class="det-nav-label">לועזי</span>
+                <select id="det-gmonth" aria-label="חודש לועזי"></select>
+                <select id="det-gyear" aria-label="שנה לועזית"></select>
+              </div>
+              <div id="det-weekdays" class="det-weekdays"></div>
+              <div id="det-grid" class="det-grid"></div>
+              <label class="det-noyear">
+                <input id="det-noyear" type="checkbox" />
+                <span>לא יודע/ת את השנה</span>
+              </label>
+              <p class="det-hint">
+                בכל יום מופיע התאריך העברי והלועזי. אפשר לנווט לפי כל אחד מהם. נולדתם אחרי
+                השקיעה? התאריך העברי מתחלף בשקיעה, לכן בחרו ידנית.
+              </p>
+              <div class="det-sheet-actions">
+                <button id="det-clear" class="det-link" type="button">ניקוי התאריך</button>
+                <button class="det-link" type="button" data-close>סגירה</button>
+              </div>
+            </div>
+          </div>
         </section>
 
         <section id="times-view" class="tab-view" hidden>
@@ -480,7 +698,9 @@
       </div>
     </div>
 
-    <script src="./app.js?v=20261007092509" type="module"></script>
-    <script src="./directory.js?v=20261007092509" type="module"></script>
+    <script src="./app.js?v=20261217173438" type="module"></script>
+    <script src="./directory.js?v=20261217173438" type="module"></script>
+    <script src="./pwa.js?v=20261217173438" type="module"></script>
+    <script src="./members.js?v=20261217173438" type="module"></script>
   </body>
 </html>

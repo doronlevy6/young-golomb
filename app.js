@@ -34,6 +34,7 @@ const modeTabsEl = document.getElementById("mode-tabs")
 const timesViewEl = document.getElementById("times-view")
 const navigatorViewEl = document.getElementById("navigator-view")
 const businessViewEl = document.getElementById("business-view")
+const detailsViewEl = document.getElementById("details-view")
 const todayInfoEl = document.getElementById("today-info")
 const timesDateInput = document.getElementById("times-date-input")
 const timesCalendarButton = document.getElementById("times-calendar-button")
@@ -137,6 +138,7 @@ const appModes = {
   times: "times",
   navigator: "navigator",
   business: "business",
+  details: "details",
 }
 const timesSettingsStorageKey = "torah-scroll-navigator.times-settings.v1"
 const defaultTimesGreeting = "שבת שלום ומועדים לשמחה!"
@@ -1194,6 +1196,12 @@ function setTimesCopyStatus(message, mode = "") {
   }
 }
 
+function modeFromHash() {
+  if (location.hash === "#business") return appModes.business
+  if (location.hash === "#details") return appModes.details
+  return appState.mode
+}
+
 function setAppMode(mode) {
   appState.mode = Object.values(appModes).includes(mode) ? mode : appModes.times
 
@@ -1206,16 +1214,23 @@ function setAppMode(mode) {
   if (businessViewEl) {
     businessViewEl.hidden = appState.mode !== appModes.business
   }
+  if (detailsViewEl) {
+    detailsViewEl.hidden = appState.mode !== appModes.details
+  }
 
   const isBusiness = appState.mode === appModes.business
+  const isDetails = appState.mode === appModes.details
+  const customTitle = isBusiness ? "עסקים בקהילת גולומב" : isDetails ? "פרטי משפחה" : ""
   const heroTitleEl = document.querySelector(".hero h1")
   const heroEyebrowEl = document.querySelector(".hero .eyebrow")
-  if (heroTitleEl) heroTitleEl.textContent = isBusiness ? "עסקים בקהילת גולומב" : "ניווט ספר תורה"
-  if (heroEyebrowEl) heroEyebrowEl.hidden = isBusiness
-  document.title = isBusiness ? "עסקים בקהילת גולומב" : "ניווט ספר תורה"
+  if (heroTitleEl) heroTitleEl.textContent = customTitle || "ניווט ספר תורה"
+  if (heroEyebrowEl) heroEyebrowEl.hidden = Boolean(customTitle)
+  document.title = customTitle || "ניווט ספר תורה"
   if (isBusiness) {
     history.replaceState(null, "", "#business")
-  } else if (location.hash === "#business") {
+  } else if (isDetails) {
+    history.replaceState(null, "", "#details")
+  } else if (location.hash === "#business" || location.hash === "#details") {
     history.replaceState(null, "", location.pathname + location.search)
   }
 
@@ -5113,7 +5128,7 @@ async function init() {
   try {
     setStatus("טוען...")
     loadTimesSettings()
-    setAppMode(location.hash === "#business" ? appModes.business : appState.mode)
+    setAppMode(modeFromHash())
     renderTimesSummary()
     renderJournal()
     renderTodayInfo()
@@ -5143,7 +5158,7 @@ modeTabsEl?.addEventListener("click", (event) => {
 })
 
 window.addEventListener("hashchange", () => {
-  setAppMode(location.hash === "#business" ? appModes.business : appState.mode)
+  setAppMode(modeFromHash())
 })
 
 timesDateInput?.addEventListener("change", () => {
