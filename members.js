@@ -526,15 +526,45 @@ function strictExact(person, last = els.last.value, first = els.first.value) {
   return normName(person.last) === normName(last) && normName(person.first) === normName(first)
 }
 
+/* How well one typed field fits one stored field. 0 = no fit, null = nothing typed.
+   The start of any word counts, so "שי" finds "שי ישעיהו" and "ישע" finds it too. */
+function fieldScore(want, have) {
+  if (!want) return null
+  if (!have) return 0
+  const full = nameScore(want, have)
+  if (full) return full
+  if (want.length < 2) return 0
+  const words = have.split(" ")
+  if (have.indexOf(want) === 0 || words.some((word) => word.indexOf(want) === 0)) return 1.5
+  if (want.length >= 3 && words.some((word) => nameScore(want, word))) return 1
+  return 0
+}
+
+/* Suggestions from the cached names. One filled field is enough, and a person is offered
+   even when only one of the two names fits. Both names fitting ranks highest. */
 function localMatches() {
   const last = normName(els.last.value)
   const first = normName(els.first.value)
-  if (!last || !first) return []
+  if (!last && !first) return []
+  const typed = [last, first].filter(Boolean)
+  if (typed.every((value) => value.length < 2)) return []
+  const order = (wantLast, wantFirst, person) => {
+    const a = fieldScore(wantLast, normName(person.last))
+    const b = fieldScore(wantFirst, normName(person.first))
+    const hits = [a, b].filter((value) => value)
+    if (!hits.length) return 0
+    const both = a !== null && b !== null && a > 0 && b > 0
+    return hits.reduce((sum, value) => sum + value, 0) + (both ? 3 : 0)
+  }
   return state.names
-    .map((person) => ({ ...person, score: pairScore(last, first, person) }))
+    .map((person) => {
+      const straight = order(last, first, person)
+      const swapped = order(first, last, person)
+      return { ...person, score: Math.max(straight, swapped ? swapped - 0.5 : 0) }
+    })
     .filter((person) => person.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 5)
+    .sort((a, b) => b.score - a.score || `${a.last} ${a.first}`.localeCompare(`${b.last} ${b.first}`, "he"))
+    .slice(0, 6)
 }
 
 function scheduleLookup() {
@@ -555,7 +585,8 @@ async function runLookup() {
   const last = els.last.value.trim()
   const first = els.first.value.trim()
   if (!last || !first) {
-    els.match.hidden = true
+    // One field only: the instant suggestions are all we show, the server needs both names.
+    if (!showLocalMatches()) els.match.hidden = true
     return
   }
   if (state.dismissed.has(nameKey())) {

@@ -130,6 +130,19 @@ for (const type of ["gesturestart", "gesturechange"]) {
   })
 }
 
+/* ---------- version line: the deploy script stamps ?v=YYYYMMDDHHMMSS on every script ---------- */
+
+{
+  const stamp = new URL(import.meta.url).searchParams.get("v") || ""
+  const parts = stamp.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/)
+  const line = document.getElementById("app-version")
+  if (line && parts) {
+    const [, y, mo, d, h, mi] = parts
+    line.textContent = `גרסה ${Number(d)}.${Number(mo)}.${y} בשעה ${h}:${mi}`
+    line.title = stamp
+  }
+}
+
 /* ---------- refresh: an installed iPhone app has no pull-to-refresh and no reload button ---------- */
 
 async function refreshApp() {

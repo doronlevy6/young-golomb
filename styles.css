@@ -4569,3 +4569,28 @@ html {
 .ev-group {
   padding: 0.2rem calc(0.9rem * var(--panel-pad, 1)) 0.5rem;
 }
+
+/* ---------- family form: use the whole width ----------
+   On a phone the card runs edge to edge (the page gutter is cancelled), so every field is as
+   wide as the screen allows. On a wide screen it grows to a comfortable reading width. */
+
+.det-card {
+  max-width: 920px;
+}
+
+@media (max-width: 700px) {
+  .det-card {
+    margin-inline: calc(var(--page-gutter, 1.2rem) / -2);
+    border-inline: 0;
+    border-radius: 0;
+    padding-inline: 0.9rem;
+  }
+}
+
+.app-version {
+  margin: 1.4rem auto calc(1.2rem + env(safe-area-inset-bottom, 0px));
+  text-align: center;
+  font-size: 0.8rem;
+  color: var(--muted, #6b7280);
+  opacity: 0.8;
+}
