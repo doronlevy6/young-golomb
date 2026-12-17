@@ -45,44 +45,92 @@ if (installButton && !isStandalone) {
 
 const SIZE_KEY = "uiTextScale"
 const SIZE_STEPS = [0.85, 0.92, 1, 1.12, 1.25, 1.4]
+const SIZE_MIN = SIZE_STEPS[0]
+const SIZE_MAX = SIZE_STEPS[SIZE_STEPS.length - 1]
 const sizeDown = document.getElementById("size-down")
 const sizeUp = document.getElementById("size-up")
 const sizeReset = document.getElementById("size-reset")
 
-function readStep() {
-  const saved = Number(localStorage.getItem(SIZE_KEY))
-  const found = SIZE_STEPS.indexOf(saved)
-  return found >= 0 ? found : SIZE_STEPS.indexOf(1)
+const savedScale = Number(localStorage.getItem(SIZE_KEY))
+let scale = Number.isFinite(savedScale) && savedScale >= SIZE_MIN && savedScale <= SIZE_MAX ? savedScale : 1
+
+function nearestStep(value) {
+  return SIZE_STEPS.reduce(
+    (best, step, i) => (Math.abs(step - value) < Math.abs(SIZE_STEPS[best] - value) ? i : best),
+    SIZE_STEPS.indexOf(1),
+  )
 }
 
-let sizeStep = readStep()
-
-function applySize() {
-  const scale = SIZE_STEPS[sizeStep]
-  // The buttons multiply a responsive base (see the html rule in styles.css), so the text
-  // fits the screen: a small phone gets a slightly smaller base, a wide screen a bigger one.
-  document.documentElement.style.setProperty("--ui-scale", String(scale))
+function applyScale() {
+  const root = document.documentElement.style
+  // The buttons and pinch multiply a responsive base (the html rule in styles.css).
+  root.setProperty("--ui-scale", String(scale))
+  // The bigger the text, the less room we waste on gutters and panel padding.
+  const grow = (scale - 1) / (SIZE_MAX - 1) // 0 at 100% (or less), 1 at 140%
+  const tight = Math.max(0, Math.min(1, grow))
+  root.setProperty("--page-gutter", `${1.2 - 1.1 * tight}rem`)
+  root.setProperty("--panel-pad", String(1 - 0.45 * tight))
   localStorage.setItem(SIZE_KEY, String(scale))
-  if (sizeDown) sizeDown.disabled = sizeStep === 0
-  if (sizeUp) sizeUp.disabled = sizeStep === SIZE_STEPS.length - 1
+  if (sizeDown) sizeDown.disabled = scale <= SIZE_MIN + 0.001
+  if (sizeUp) sizeUp.disabled = scale >= SIZE_MAX - 0.001
   if (sizeReset) {
-    sizeReset.hidden = scale === 1
+    sizeReset.hidden = Math.abs(scale - 1) < 0.005
     sizeReset.textContent = `${Math.round(scale * 100)}%`
   }
 }
 
-applySize()
-sizeDown?.addEventListener("click", () => {
-  sizeStep = Math.max(0, sizeStep - 1)
-  applySize()
+function setScale(value) {
+  scale = Math.max(SIZE_MIN, Math.min(SIZE_MAX, value))
+  applyScale()
+}
+
+applyScale()
+sizeDown?.addEventListener("click", () => setScale(SIZE_STEPS[Math.max(0, nearestStep(scale) - 1)]))
+sizeUp?.addEventListener("click", () =>
+  setScale(SIZE_STEPS[Math.min(SIZE_STEPS.length - 1, nearestStep(scale) + 1)]),
+)
+sizeReset?.addEventListener("click", () => setScale(1))
+
+/* ---------- pinch: reflow the layout, not just the browser's magnifying glass ----------
+   Safari's own pinch zoom only changes the visual viewport, so the page keeps its old line
+   breaks and its old gutters. Here two fingers change --ui-scale itself, so text, margins
+   and panels all reflow while you pinch. The photo viewer keeps its own pinch behaviour. */
+
+let pinch = null
+
+function touchDistance(touches) {
+  return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
+}
+
+document.addEventListener(
+  "touchstart",
+  (event) => {
+    if (event.touches.length !== 2 || event.target.closest?.(".viewer-modal")) {
+      pinch = null
+      return
+    }
+    pinch = { distance: touchDistance(event.touches), scale }
+  },
+  { passive: true },
+)
+
+document.addEventListener(
+  "touchmove",
+  (event) => {
+    if (!pinch || event.touches.length !== 2) return
+    event.preventDefault() // stop the browser zoom; we reflow instead
+    const ratio = touchDistance(event.touches) / pinch.distance
+    setScale(pinch.scale * ratio)
+  },
+  { passive: false },
+)
+
+document.addEventListener("touchend", (event) => {
+  if (event.touches.length < 2) pinch = null
 })
-sizeUp?.addEventListener("click", () => {
-  sizeStep = Math.min(SIZE_STEPS.length - 1, sizeStep + 1)
-  applySize()
-})
-sizeReset?.addEventListener("click", () => {
-  sizeStep = SIZE_STEPS.indexOf(1)
-  applySize()
+
+document.addEventListener("gesturestart", (event) => {
+  if (pinch) event.preventDefault()
 })
 
 /* ---------- refresh: an installed iPhone app has no pull-to-refresh and no reload button ---------- */

@@ -52,7 +52,7 @@ mark {
 }
 
 .page-shell {
-  width: min(1220px, calc(100% - 1.2rem));
+  width: min(1220px, calc(100% - var(--page-gutter, 1.2rem)));
   margin: 0 auto;
   padding: 0.9rem 0 2rem;
 }
@@ -2306,7 +2306,7 @@ button {
 
 @media (max-width: 640px) {
   .page-shell {
-    width: min(100% - 1rem, 100%);
+    width: min(100% - var(--page-gutter, 1rem), 100%);
     padding-top: 0.6rem;
   }
 
@@ -4512,4 +4512,30 @@ textarea {
 
 html {
   overflow-x: hidden;
+}
+
+
+/* ---------- bigger text, smaller gutters: the pinch/buttons set --panel-pad in pwa.js ---------- */
+
+.det-card {
+  padding: calc(1.3rem * var(--panel-pad, 1)) calc(1.25rem * var(--panel-pad, 1))
+    calc(1.5rem * var(--panel-pad, 1));
+}
+
+.ev-hero {
+  padding: calc(1.1rem * var(--panel-pad, 1)) calc(0.9rem * var(--panel-pad, 1))
+    calc(1rem * var(--panel-pad, 1));
+}
+
+.ev-cal {
+  padding: calc(1rem * var(--panel-pad, 1)) calc(0.7rem * var(--panel-pad, 1))
+    calc(0.9rem * var(--panel-pad, 1));
+}
+
+.ev-month {
+  padding: calc(1rem * var(--panel-pad, 1)) calc(0.9rem * var(--panel-pad, 1));
+}
+
+.ev-group {
+  padding: 0.2rem calc(0.9rem * var(--panel-pad, 1)) 0.5rem;
 }
