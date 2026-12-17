@@ -4540,6 +4540,8 @@ textarea {
 
 html {
   overflow-x: hidden;
+  /* No double-tap zoom: taps always act, and size has one control (the text-size buttons). */
+  touch-action: manipulation;
 }
 
 

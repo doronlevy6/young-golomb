@@ -63,7 +63,7 @@ function nearestStep(value) {
 
 function applyScale() {
   const root = document.documentElement.style
-  // The buttons and pinch multiply a responsive base (the html rule in styles.css).
+  // The buttons multiply a responsive base (the html rule in styles.css).
   root.setProperty("--ui-scale", String(scale))
   // The bigger the text, the less room we waste on gutters and panel padding.
   const grow = (scale - 1) / (SIZE_MAX - 1) // 0 at 100% (or less), 1 at 140%
@@ -87,13 +87,13 @@ function setScale(value) {
   updateZoomReset()
 }
 
-// The browser's own zoom (iOS keeps it after a tap on a field, or after a native pinch) cannot be
-// undone from script. The known way is to pin the viewport to scale 1 for a moment and then free it.
+// Safety net only: the viewport already forbids browser zoom (see index.html), so this button
+// should almost never show. If the browser is zoomed anyway, one tap pins the viewport to scale 1.
 function resetBrowserZoom() {
   const meta = document.querySelector('meta[name="viewport"]')
   if (!meta) return
   const original = meta.getAttribute("content")
-  meta.setAttribute("content", `${original}, maximum-scale=1`)
+  meta.setAttribute("content", "width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1")
   setTimeout(() => {
     meta.setAttribute("content", original)
     updateZoomReset()
@@ -103,13 +103,10 @@ function resetBrowserZoom() {
 function updateZoomReset() {
   if (!zoomReset) return
   const browserZoom = window.visualViewport ? window.visualViewport.scale : 1
-  zoomReset.hidden = !(browserZoom > 1.03 || Math.abs(scale - 1) > 0.005)
+  zoomReset.hidden = !(browserZoom > 1.03)
 }
 
-zoomReset?.addEventListener("click", () => {
-  setScale(1)
-  resetBrowserZoom()
-})
+zoomReset?.addEventListener("click", resetBrowserZoom)
 window.visualViewport?.addEventListener("resize", updateZoomReset)
 
 applyScale()
@@ -120,50 +117,18 @@ sizeUp?.addEventListener("click", () =>
 )
 sizeReset?.addEventListener("click", () => setScale(1))
 
-/* ---------- pinch: reflow the layout, not just the browser's magnifying glass ----------
-   Safari's own pinch zoom only changes the visual viewport, so the page keeps its old line
-   breaks and its old gutters. Here two fingers change --ui-scale itself, so text, margins
-   and panels all reflow while you pinch. The photo viewer keeps its own pinch behaviour. */
+/* ---------- no browser zoom: one predictable way to change size ----------
+   Safari's pinch and its zoom-on-focus fight with the text-size buttons and leave the page
+   stuck at an odd size. The viewport forbids zoom (index.html), and here the native pinch and
+   double-tap gestures are blocked too. Text size has exactly one control: the buttons above.
+   The photo viewer keeps its own pinch. */
 
-let pinch = null
-
-function touchDistance(touches) {
-  return Math.hypot(touches[0].clientX - touches[1].clientX, touches[0].clientY - touches[1].clientY)
+for (const type of ["gesturestart", "gesturechange"]) {
+  document.addEventListener(type, (event) => {
+    if (event.target.closest?.(".viewer-modal")) return
+    event.preventDefault()
+  })
 }
-
-document.addEventListener(
-  "touchstart",
-  (event) => {
-    if (event.touches.length !== 2 || event.target.closest?.(".viewer-modal")) {
-      pinch = null
-      return
-    }
-    pinch = { distance: touchDistance(event.touches), scale }
-  },
-  { passive: true },
-)
-
-document.addEventListener(
-  "touchmove",
-  (event) => {
-    if (!pinch || event.touches.length !== 2) return
-    event.preventDefault() // stop the browser zoom; we reflow instead
-    const ratio = touchDistance(event.touches) / pinch.distance
-    setScale(pinch.scale * ratio)
-  },
-  { passive: false },
-)
-
-document.addEventListener("touchend", (event) => {
-  if (event.touches.length >= 2) return
-  // Letting go lands on a tidy step, so the page never stays at an odd in-between size.
-  if (pinch) setScale(SIZE_STEPS[nearestStep(scale)])
-  pinch = null
-})
-
-document.addEventListener("gesturestart", (event) => {
-  if (pinch) event.preventDefault()
-})
 
 /* ---------- refresh: an installed iPhone app has no pull-to-refresh and no reload button ---------- */
 
