@@ -28,6 +28,7 @@ const MASTER_HEADERS = [
   "לבדיקה",
   "עודכן",
   "טלפון",
+  "פרשת בר מצווה",
 ]
 const COL = {
   tribe: 0,
@@ -47,6 +48,7 @@ const COL = {
   notes: 14,
   updated: 15,
   phone: 16,
+  barParsha: 17,
 }
 const STATUS_LISTED = "ברשימה"
 const STATUS_NEW = "חדש - ממתין לאישור"
@@ -56,6 +58,14 @@ const STATUS_CONFLICT = "עודכן - יש סתירות לבדיקה"
 const MAX_TEXT = 120
 const MAX_YAHRZEITS = 8
 const TRIBES = ["כהן", "לוי", "ישראל"]
+// Bar mitzvah is a Torah portion, not a date. These are the only values accepted (same names as the site).
+const PARSHIOT = [
+  "בראשית", "נח", "לך לך", "וירא", "חיי שרה", "תולדות", "ויצא", "וישלח", "וישב", "מקץ", "ויגש", "ויחי",
+  "שמות", "וארא", "בא", "בשלח", "יתרו", "משפטים", "תרומה", "תצוה", "כי תשא", "ויקהל", "פקודי",
+  "ויקרא", "צו", "שמיני", "תזריע", "מצורע", "אחרי מות", "קדושים", "אמור", "בהר", "בחוקותי",
+  "במדבר", "נשא", "בהעלותך", "שלח", "קורח", "חוקת", "בלק", "פינחס", "מטות", "מסעי",
+  "דברים", "ואתחנן", "עקב", "ראה", "שופטים", "כי תצא", "כי תבוא", "נצבים", "וילך", "האזינו", "וזאת הברכה",
+]
 
 function membersSpreadsheet() {
   const props = PropertiesService.getScriptProperties()
@@ -222,7 +232,7 @@ function personFromRow(entry) {
     wife: String(v[COL.wife]),
     hasPhone: String(v[COL.phone] || "").trim() !== "",
     birth: parseDate(v[COL.birthCode], v[COL.birthText]),
-    bar: parseDate(v[COL.barCode], v[COL.barText]),
+    barParsha: PARSHIOT.indexOf(String(v[COL.barParsha] || "").trim()) >= 0 ? String(v[COL.barParsha]).trim() : "",
     yahrzeits: parseYahrzeits(v[COL.yzCode]),
   }
 }
@@ -251,7 +261,7 @@ function findMatches(spreadsheet, last, first) {
       wife: person.wife,
       hasPhone: person.hasPhone,
       birth: person.birth,
-      bar: person.bar,
+      barParsha: person.barParsha,
       yahrzeits: person.yahrzeits,
     }))
 }
@@ -280,7 +290,7 @@ function cleanSubmission(payload) {
     wife: cleanText(payload.wife),
     phone: cleanPhone(payload.phone),
     birth: cleanDate(payload.birth),
-    bar: cleanDate(payload.bar),
+    barParsha: PARSHIOT.indexOf(cleanText(payload.barParsha)) >= 0 ? cleanText(payload.barParsha) : "",
     yahrzeits: [],
   }
   ;(Array.isArray(payload.yahrzeits) ? payload.yahrzeits : [])
@@ -356,7 +366,7 @@ function mergeIntoRow(row, person) {
     }
   }
   fillDate(COL.birthText, COL.birthCode, person.birth, "יום הולדת")
-  fillDate(COL.barText, COL.barCode, person.bar, "בר מצווה")
+  fillText(COL.barParsha, person.barParsha, "פרשת בר מצווה")
 
   if (
     normName(person.first) !== normName(row[COL.first]) ||
@@ -417,8 +427,7 @@ function submitDetails(payload) {
     row[COL.phone] = person.phone
     row[COL.birthText] = person.birth ? person.birth.text : ""
     row[COL.birthCode] = dateCode(person.birth)
-    row[COL.barText] = person.bar ? person.bar.text : ""
-    row[COL.barCode] = dateCode(person.bar)
+    row[COL.barParsha] = person.barParsha
     row[COL.yzText] = yahrzeitText(person.yahrzeits)
     row[COL.yzCode] = JSON.stringify(person.yahrzeits)
     row[COL.source] = "טופס"
@@ -473,13 +482,13 @@ function importMaster(payload) {
 function eventsResponse() {
   const people = readRows(membersSpreadsheet().getSheetByName(MASTER_TAB))
     .map(personFromRow)
-    .filter((person) => person.birth || person.bar || person.yahrzeits.length)
+    .filter((person) => person.birth || person.barParsha || person.yahrzeits.length)
     .map((person) => ({
       tribe: person.tribe,
       last: person.last,
       first: person.first,
       birth: person.birth && { y: person.birth.y, m: person.birth.m, d: person.birth.d },
-      bar: person.bar && { y: person.bar.y, m: person.bar.m, d: person.bar.d },
+      barParsha: person.barParsha,
       yahrzeits: person.yahrzeits
         .filter((item) => item && item.m && item.d)
         .map((item) => ({ who: String(item.who || ""), y: item.y || 0, m: item.m, d: item.d })),

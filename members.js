@@ -7,6 +7,18 @@ const MONTHS_LEAP = ["תשרי", "חשוון", "כסלו", "טבת", "שבט", "
 const WEEKDAYS = ["א׳", "ב׳", "ג׳", "ד׳", "ה׳", "ו׳", "ש׳"]
 const GREG_MONTHS = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
 const DEFAULT_YEARS = { birth: 5730, bar: 5750, yahrzeit: null }
+
+/* Bar mitzvah is a Torah portion. Each portion carries the key hebcal.com uses in its English title,
+   so the portion can be placed on the right Shabbat of any year. */
+const TORAH_BOOKS = [
+  { name: "בראשית", parshiot: [["בראשית","bereshit"],["נח","noach"],["לך לך","lech-lecha"],["וירא","vayera"],["חיי שרה","chayei sara"],["תולדות","toldot"],["ויצא","vayetzei"],["וישלח","vayishlach"],["וישב","vayeshev"],["מקץ","miketz"],["ויגש","vayigash"],["ויחי","vayechi"]] },
+  { name: "שמות", parshiot: [["שמות","shemot"],["וארא","vaera"],["בא","bo"],["בשלח","beshalach"],["יתרו","yitro"],["משפטים","mishpatim"],["תרומה","terumah"],["תצוה","tetzaveh"],["כי תשא","ki tisa"],["ויקהל","vayakhel"],["פקודי","pekudei"]] },
+  { name: "ויקרא", parshiot: [["ויקרא","vayikra"],["צו","tzav"],["שמיני","shmini"],["תזריע","tazria"],["מצורע","metzora"],["אחרי מות","achrei mot"],["קדושים","kedoshim"],["אמור","emor"],["בהר","behar"],["בחוקותי","bechukotai"]] },
+  { name: "במדבר", parshiot: [["במדבר","bamidbar"],["נשא","nasso"],["בהעלותך","behaalotcha"],["שלח","shlach"],["קורח","korach"],["חוקת","chukat"],["בלק","balak"],["פינחס","pinchas"],["מטות","matot"],["מסעי","masei"]] },
+  { name: "דברים", parshiot: [["דברים","devarim"],["ואתחנן","vaetchanan"],["עקב","eikev"],["ראה","reeh"],["שופטים","shoftim"],["כי תצא","ki teitzei"],["כי תבוא","ki tavo"],["נצבים","nitzavim"],["וילך","vayeilech"],["האזינו","haazinu"],["וזאת הברכה","vezot haberakhah"]] },
+]
+const PARSHA_KEY = Object.fromEntries(TORAH_BOOKS.flatMap((book) => book.parshiot))
+const PARSHA_BOOK = Object.fromEntries(TORAH_BOOKS.flatMap((book) => book.parshiot.map(([name]) => [name, book.name])))
 const MAX_YAHRZEITS = 8
 
 const $ = (id) => document.getElementById(id)
@@ -159,6 +171,9 @@ const state = {
   tribe: "",
   birth: null,
   bar: null,
+  barParsha: "",
+  barBook: "",
+  barEditing: false,
   yahrzeits: [],
   dismissed: new Set(),
   lookupToken: 0,
@@ -175,7 +190,7 @@ function init() {
   readNamesCache()
   els.weekdays.innerHTML = WEEKDAYS.map((day) => `<span>${day}</span>`).join("")
   renderDate("birth")
-  renderDate("bar")
+  renderParsha()
   renderYahrzeits()
   bindForm()
   bindPicker()
@@ -196,6 +211,76 @@ function renderDate(kind) {
   fillDateButton(button, value)
   button.addEventListener("click", () => openPicker({ kind, get: () => state[kind], set: (v) => { state[kind] = v; renderDate(kind) } }))
   host.append(button)
+}
+
+function renderParsha() {
+  const host = $("det-bar")
+  host.innerHTML = ""
+  const choose = (name) => {
+    state.barParsha = name
+    state.barBook = ""
+    state.barEditing = false
+    renderParsha()
+  }
+  if (state.barParsha && !state.barEditing) {
+    const chosen = document.createElement("div")
+    chosen.className = "det-parsha-chosen"
+    const label = document.createElement("span")
+    label.innerHTML = ""
+    const name = document.createElement("b")
+    name.textContent = `פרשת ${state.barParsha}`
+    const book = document.createElement("small")
+    book.textContent = `חומש ${PARSHA_BOOK[state.barParsha] || ""}`
+    label.append(name, book)
+    const change = document.createElement("button")
+    change.type = "button"
+    change.className = "det-link"
+    change.textContent = "שינוי"
+    change.addEventListener("click", () => {
+      state.barEditing = true
+      state.barBook = PARSHA_BOOK[state.barParsha] || ""
+      renderParsha()
+    })
+    const clear = document.createElement("button")
+    clear.type = "button"
+    clear.className = "det-link"
+    clear.textContent = "ניקוי"
+    clear.addEventListener("click", () => choose(""))
+    chosen.append(label, change, clear)
+    host.append(chosen)
+    return
+  }
+  const books = document.createElement("div")
+  books.className = "det-chips"
+  books.setAttribute("role", "group")
+  books.setAttribute("aria-label", "חומש")
+  TORAH_BOOKS.forEach((book) => {
+    const button = document.createElement("button")
+    button.type = "button"
+    button.className = "det-chip" + (state.barBook === book.name ? " is-active" : "")
+    button.setAttribute("aria-pressed", state.barBook === book.name ? "true" : "false")
+    button.textContent = book.name
+    button.addEventListener("click", () => {
+      state.barBook = state.barBook === book.name ? "" : book.name
+      renderParsha()
+    })
+    books.append(button)
+  })
+  host.append(books)
+  const book = TORAH_BOOKS.find((item) => item.name === state.barBook)
+  if (book) {
+    const grid = document.createElement("div")
+    grid.className = "det-parsha-grid"
+    book.parshiot.forEach(([name]) => {
+      const button = document.createElement("button")
+      button.type = "button"
+      button.className = "det-parsha-btn" + (state.barParsha === name ? " is-active" : "")
+      button.textContent = name
+      button.addEventListener("click", () => choose(name))
+      grid.append(button)
+    })
+    host.append(grid)
+  }
 }
 
 function renderYahrzeits() {
@@ -689,12 +774,14 @@ function clearFilledDetails() {
   els.mother.value = ""
   els.wife.value = ""
   state.birth = null
-  state.bar = null
+  state.barParsha = ""
+  state.barBook = ""
+  state.barEditing = false
   state.yahrzeits = []
   state.matched = null
   els.phoneKnown.hidden = true
   renderDate("birth")
-  renderDate("bar")
+  renderParsha()
   renderYahrzeits()
 }
 
@@ -716,14 +803,16 @@ function acceptMatch(person, { automatic = false, partial = false } = {}) {
   els.wife.value = person.wife || ""
   els.phoneKnown.hidden = !person.hasPhone
   state.birth = person.birth || null
-  state.bar = person.bar || null
+  state.barParsha = person.barParsha || ""
+  state.barBook = ""
+  state.barEditing = false
   state.yahrzeits = (person.yahrzeits || []).map((item) => ({
     who: item.who || "",
     date: { y: item.y || 0, m: item.m, d: item.d },
   }))
   state.matched = normalizedNameKey()
   renderDate("birth")
-  renderDate("bar")
+  renderParsha()
   renderYahrzeits()
   state.dismissed.add(nameKey())
   els.match.innerHTML = ""
@@ -763,7 +852,9 @@ function resetForm() {
   els.form.reset()
   setTribe("")
   state.birth = null
-  state.bar = null
+  state.barParsha = ""
+  state.barBook = ""
+  state.barEditing = false
   state.yahrzeits = []
   state.chosenRef = undefined
   state.matched = null
@@ -772,7 +863,7 @@ function resetForm() {
   els.match.hidden = true
   els.match.innerHTML = ""
   renderDate("birth")
-  renderDate("bar")
+  renderParsha()
   renderYahrzeits()
   showError("")
 }
@@ -804,7 +895,7 @@ async function submitForm(event) {
     phone,
     match: state.chosenRef === undefined ? null : state.chosenRef,
     birth: state.birth && { ...state.birth, text: dateText(state.birth) },
-    bar: state.bar && { ...state.bar, text: dateText(state.bar) },
+    barParsha: state.barParsha,
     yahrzeits: state.yahrzeits
       .filter((item) => item.date)
       .map((item) => ({ who: item.who, date: { ...item.date, text: dateText(item.date) } })),
@@ -891,6 +982,9 @@ const ev = {
   month: null,
   year: 0,
   parshas: {},
+  parshaKeys: {},
+  parshaRanges: [],
+  parshaTried: new Set(),
   loading: false,
   loadedAt: 0,
   bound: false,
@@ -974,15 +1068,25 @@ function occurrenceTime(date, year) {
   return month.start + (Math.min(date.d, month.length) - 1) * DAY_MS
 }
 
+// The Shabbat on which a bar mitzvah's portion is read, in every year inside the range.
+function barShabbatot(person, start, end, found) {
+  const key = PARSHA_KEY[person.barParsha]
+  if (!key) return
+  Object.keys(ev.parshaKeys).forEach((iso) => {
+    const time = Date.parse(`${iso}T12:00:00Z`) // same noon-UTC convention as dayTime()
+    if (time < start || time > end || !ev.parshaKeys[iso].includes(key)) return
+    found.push({ time, kind: "bar", person, who: "", years: 0 })
+  })
+}
+
 function rangeEvents(start, end) {
+  if ((ev.people || []).some((person) => person.barParsha)) ensureParshas(start, end)
   const fromYear = hebParts(start).y
   const toYear = hebParts(end).y
   const found = []
   const consider = (person, kind, date, who) => {
     for (let year = fromYear; year <= toYear; year += 1) {
-      if (kind === "bar") {
-        if (!date.y || year !== date.y) continue
-      } else if (date.y && year <= date.y) continue
+      if (date.y && year <= date.y) continue
       const time = occurrenceTime(date, year)
       if (time === null || time < start || time > end) continue
       found.push({ time, kind, person, who: who || "", years: date.y ? year - date.y : 0 })
@@ -990,7 +1094,7 @@ function rangeEvents(start, end) {
   }
   ;(ev.people || []).forEach((person) => {
     if (person.birth) consider(person, "birth", person.birth)
-    if (person.bar) consider(person, "bar", person.bar)
+    if (person.barParsha) barShabbatot(person, start, end, found)
     person.yahrzeits.forEach((item) => consider(person, "yahrzeit", item, item.who))
   })
   const tribeRank = (person) => (person.tribe === "כהן" ? 0 : person.tribe === "לוי" ? 1 : 2)
@@ -1010,7 +1114,7 @@ function weekEvents(shabbat) {
 function eventLabel(item) {
   if (item.kind === "yahrzeit") return item.who ? `יארצייט של ${item.who}` : "יארצייט"
   if (item.kind === "birth") return item.years ? `יום הולדת ${item.years}` : "יום הולדת"
-  return "בר מצווה"
+  return "פרשת בר מצווה"
 }
 
 function countKinds(events) {
@@ -1380,22 +1484,28 @@ function setMode(mode) {
   renderEvents()
 }
 
-async function loadParshas() {
-  const today = dayTime(new Date())
+// Weekly Torah portions from hebcal (Israel schedule), kept for the dates we have already asked about.
+async function ensureParshas(start, end) {
+  if (ev.parshaRanges.some((range) => range.from <= start && range.to >= end)) return
+  const from = start - 21 * DAY_MS
+  const to = end + 21 * DAY_MS
   const iso = (time) => new Date(time).toISOString().slice(0, 10)
+  const tryKey = `${iso(from)}|${iso(to)}`
+  if (ev.parshaTried.has(tryKey)) return
+  ev.parshaTried.add(tryKey)
   try {
-    const response = await fetch(
-      `https://www.hebcal.com/hebcal?v=1&cfg=json&s=on&start=${iso(today - 21 * DAY_MS)}&end=${iso(today + 200 * DAY_MS)}`,
-    )
+    const response = await fetch(`https://www.hebcal.com/hebcal?v=1&cfg=json&s=on&i=on&start=${iso(from)}&end=${iso(to)}`)
     const data = await response.json()
     ;(data.items || []).forEach((item) => {
-      if (item.category === "parashat" && item.hebrew) {
-        ev.parshas[item.date] = item.hebrew.replace(/[֑-ׇ]/g, "")
-      }
+      if (item.category !== "parashat") return
+      if (item.hebrew) ev.parshas[item.date] = item.hebrew.replace(/[֑-ׇ]/g, "")
+      const title = String(item.title || "").replace(/^Parashat\s+/i, "").toLowerCase().replace(/[’']/g, "")
+      ev.parshaKeys[item.date] = title === "lech-lecha" ? [title] : title.split("-")
     })
+    ev.parshaRanges.push({ from, to })
     renderEvents()
   } catch {
-    // names are only decoration; the dates stay correct without them
+    // names and bar mitzvah placement are decoration; the other dates stay correct without them
   }
 }
 
@@ -1425,7 +1535,7 @@ async function loadEvents({ force = false } = {}) {
     if (!ev.year) ev.year = hebParts(dayTime(new Date())).y
     setStatus("")
     renderEvents()
-    if (!Object.keys(ev.parshas).length) loadParshas()
+    ensureParshas(dayTime(new Date()), dayTime(new Date()) + 200 * DAY_MS)
   } catch {
     if (!ev.people) setStatus("לא הצלחנו לטעון את הרשימה כרגע.", true)
   } finally {
