@@ -1,13 +1,18 @@
-// Community member details: one private spreadsheet (never shared) with one tab, "רשימה".
-// The Excel file seeds it once. A form submission for a person already on the list only fills
-// their EMPTY fields: an existing value is never overwritten, and a different value is written to
-// the "לבדיקה" column for the admin. A person who is not on the list becomes a new row.
+// Community member details: one private spreadsheet (never shared). "רשימה" is the source of truth.
+// The Excel file seeds it once. A form submission for a person already on the list REPLACES a field
+// with the new value (an empty field in the form never erases anything), and every change is
+// appended to the "היסטוריה" tab with the old and new value, so any edit can be undone.
+// "מקור" is a frozen, protected copy of the list as it was before people could edit; nothing writes to it.
+// A different name in the form still goes to "לבדיקה". A person who is not on the list becomes a new row.
 // The public site gets a names-only index for instant matching. Details are returned only for
 // similar names after both names were typed. Phone numbers never leave the sheet.
 
 const MEMBERS_SHEET_NAME = "פרטי קהילה (פרטי)"
 const MASTER_TAB = "רשימה"
 const LEGACY_ANSWERS_TAB = "תשובות"
+const HISTORY_TAB = "היסטוריה"
+const ORIGINAL_TAB = "מקור"
+const HISTORY_HEADERS = ["זמן", "שורה", "שם", "שדה", "ערך קודם", "ערך חדש"]
 const MEMBERS_PROP = "MEMBERS_SHEET_ID"
 
 const MASTER_HEADERS = [
@@ -52,7 +57,7 @@ const COL = {
 }
 const STATUS_LISTED = "ברשימה"
 const STATUS_NEW = "חדש - ממתין לאישור"
-const STATUS_UPDATED = "עודכן - ממתין לבדיקה"
+const STATUS_UPDATED = "עודכן מהטופס"
 const STATUS_CONFLICT = "עודכן - יש סתירות לבדיקה"
 
 const MAX_TEXT = 120
@@ -102,6 +107,27 @@ function prepareMasterSheet(spreadsheet) {
   }
   const legacy = spreadsheet.getSheetByName(LEGACY_ANSWERS_TAB)
   if (legacy && legacy.getLastRow() <= 1) spreadsheet.deleteSheet(legacy)
+
+  // The frozen copy is made once, the first time this runs with editing enabled, and then left alone.
+  if (!spreadsheet.getSheetByName(ORIGINAL_TAB)) {
+    const original = sheet.copyTo(spreadsheet).setName(ORIGINAL_TAB)
+    original.protect().setDescription("עותק קפוא של הרשימה לפני שאנשים יכלו לערוך. לא לשנות.")
+  }
+  if (!spreadsheet.getSheetByName(HISTORY_TAB)) {
+    const history = spreadsheet.insertSheet(HISTORY_TAB)
+    history.getRange(1, 1, 1, HISTORY_HEADERS.length).setValues([HISTORY_HEADERS]).setFontWeight("bold")
+    history.setFrozenRows(1)
+    history.setRightToLeft(true)
+    history.getRange(1, 5, history.getMaxRows(), 2).setNumberFormat("@")
+  }
+}
+
+function writeHistory(spreadsheet, rowNumber, name, changes) {
+  if (!changes.length) return
+  const history = spreadsheet.getSheetByName(HISTORY_TAB)
+  const now = new Date()
+  const rows = changes.map((change) => [now, rowNumber, name, change.label, change.before, change.after])
+  history.getRange(history.getLastRow() + 1, 1, rows.length, HISTORY_HEADERS.length).setValues(rows)
 }
 
 function normName(value) {
@@ -325,48 +351,39 @@ function resolveMatchRow(sheet, payload, person) {
   return chosen >= 2 && chosen <= sheet.getLastRow() ? chosen : 0
 }
 
+// A value from the form replaces the one in the list; an empty value in the form changes nothing.
+// Every replaced or added value is returned in `changes` for the history tab.
 function mergeIntoRow(row, person) {
   const notes = []
-  let changed = false
+  const changes = []
 
-  const fillText = (index, value, label) => {
+  const setText = (index, value, label, same) => {
     if (!value) return
-    const current = String(row[index]).trim()
-    if (!current) {
-      row[index] = value
-      changed = true
-    } else if (normName(current) !== normName(value)) {
-      notes.push(label + ': בטופס "' + value + '", ברשימה "' + current + '"')
-    }
+    const current = String(row[index] == null ? "" : row[index]).trim()
+    if (current && (same ? same(current, value) : normName(current) === normName(value))) return
+    row[index] = value
+    changes.push({ label, before: current, after: value })
   }
-  const fillDate = (textIndex, codeIndex, date, label) => {
+  const setDate = (textIndex, codeIndex, date, label) => {
     if (!date) return
     const code = dateCode(date)
     const currentCode = String(row[codeIndex]).trim()
-    if (!currentCode) {
-      row[textIndex] = date.text
-      row[codeIndex] = code
-      changed = true
-    } else if (currentCode !== code) {
-      notes.push(label + ': בטופס "' + date.text + '", ברשימה "' + row[textIndex] + '"')
-    }
+    if (currentCode === code) return
+    const before = currentCode ? String(row[textIndex]) : ""
+    row[textIndex] = date.text
+    row[codeIndex] = code
+    changes.push({ label, before, after: date.text })
   }
+  const digits = (value) => String(value).replace(/\D/g, "")
 
-  fillText(COL.tribe, person.tribe, "שבט")
-  fillText(COL.father, person.father, "שם אבא")
-  fillText(COL.mother, person.mother, "שם אמא")
-  fillText(COL.wife, person.wife, "שם אשה")
-  if (person.phone) {
-    const currentPhone = String(row[COL.phone] || "").trim()
-    if (!currentPhone) {
-      row[COL.phone] = person.phone
-      changed = true
-    } else if (currentPhone.replace(/\D/g, "") !== person.phone.replace(/\D/g, "")) {
-      notes.push('טלפון: בטופס "' + person.phone + '", ברשימה "' + currentPhone + '"')
-    }
-  }
-  fillDate(COL.birthText, COL.birthCode, person.birth, "יום הולדת")
-  fillText(COL.barParsha, person.barParsha, "פרשת בר מצווה")
+  // Only כהן or לוי replaces the tribe: an untouched tribe button is sent as ישראל and must not erase one.
+  setText(COL.tribe, person.tribe, "שבט")
+  setText(COL.father, person.father, "שם אבא")
+  setText(COL.mother, person.mother, "שם אמא")
+  setText(COL.wife, person.wife, "שם אשה")
+  setText(COL.phone, person.phone, "טלפון", (a, b) => digits(a) === digits(b))
+  setDate(COL.birthText, COL.birthCode, person.birth, "יום הולדת")
+  setText(COL.barParsha, person.barParsha, "פרשת בר מצווה", (a, b) => a === b)
 
   if (
     normName(person.first) !== normName(row[COL.first]) ||
@@ -380,13 +397,13 @@ function mergeIntoRow(row, person) {
     const known = existing.some((old) => old.m === item.m && old.d === item.d && (old.y || 0) === (item.y || 0))
     if (!known) {
       existing.push(item)
-      changed = true
+      changes.push({ label: "יארצייט", before: "", after: (item.who ? item.who + ": " : "") + item.text })
     }
   })
   row[COL.yzText] = yahrzeitText(existing)
   row[COL.yzCode] = JSON.stringify(existing)
 
-  return { changed, notes }
+  return { changes, notes }
 }
 
 function submitDetails(payload) {
@@ -397,24 +414,26 @@ function submitDetails(payload) {
   const lock = LockService.getScriptLock()
   lock.waitLock(20000)
   try {
-    const sheet = membersSpreadsheet().getSheetByName(MASTER_TAB)
+    const spreadsheet = membersSpreadsheet()
+    const sheet = spreadsheet.getSheetByName(MASTER_TAB)
     const matchRow = resolveMatchRow(sheet, payload, person)
 
     if (matchRow) {
       const range = sheet.getRange(matchRow, 1, 1, MASTER_HEADERS.length)
       const row = range.getValues()[0]
-      const { changed, notes } = mergeIntoRow(row, person)
+      const { changes, notes } = mergeIntoRow(row, person)
       if (notes.length) {
         const stamp = Utilities.formatDate(new Date(), "Asia/Jerusalem", "d.M.yyyy HH:mm")
         const text = stamp + " - " + notes.join("; ")
         row[COL.notes] = row[COL.notes] ? row[COL.notes] + "\n" + text : text
         row[COL.status] = STATUS_CONFLICT
-      } else if (changed) {
+      } else if (changes.length) {
         row[COL.status] = STATUS_UPDATED
       }
       row[COL.updated] = new Date()
       range.setValues([row])
-      return { ok: true, known: true, changed, conflicts: notes.length }
+      writeHistory(spreadsheet, matchRow, row[COL.first] + " " + row[COL.last], changes)
+      return { ok: true, known: true, changed: changes.length > 0, updated: changes.length, conflicts: notes.length }
     }
 
     const row = MASTER_HEADERS.map(() => "")

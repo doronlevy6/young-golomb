@@ -906,7 +906,12 @@ async function submitForm(event) {
   try {
     const response = await post(payload)
     if (!response.ok) throw new Error(response.error || "server")
-    els.doneText.textContent = `${first} ${last}, קיבלנו את הפרטים. אם משהו ישתנה, אפשר למלא שוב.`
+    els.doneText.textContent =
+      response.known && response.changed
+        ? `${first} ${last}, הפרטים עודכנו. אם משהו ישתנה, אפשר למלא שוב.`
+        : response.known
+          ? `${first} ${last}, הפרטים כבר היו מעודכנים. לא היה מה לשנות.`
+          : `${first} ${last}, קיבלנו את הפרטים. אם משהו ישתנה, אפשר למלא שוב.`
     els.wrap.hidden = true
     els.done.hidden = false
     state.namesLoadedAt = 0
