@@ -62,6 +62,7 @@ const STATUS_CONFLICT = "עודכן - יש סתירות לבדיקה"
 
 const MAX_TEXT = 120
 const MAX_YAHRZEITS = 8
+const CLEARABLE = ["tribe", "father", "mother", "wife", "birth", "barParsha"]
 const TRIBES = ["כהן", "לוי", "ישראל"]
 // Bar mitzvah is a Torah portion, not a date. These are the only values accepted (same names as the site).
 const PARSHIOT = [
@@ -317,6 +318,9 @@ function cleanSubmission(payload) {
     phone: cleanPhone(payload.phone),
     birth: cleanDate(payload.birth),
     barParsha: PARSHIOT.indexOf(cleanText(payload.barParsha)) >= 0 ? cleanText(payload.barParsha) : "",
+    // Fields the person emptied on purpose. Only these names are accepted; phone cannot be cleared from the site.
+    clear: (Array.isArray(payload.clear) ? payload.clear : []).filter((name) => CLEARABLE.indexOf(name) >= 0),
+    replaceYahrzeits: payload.replaceYahrzeits === true,
     yahrzeits: [],
   }
   ;(Array.isArray(payload.yahrzeits) ? payload.yahrzeits : [])
@@ -385,6 +389,25 @@ function mergeIntoRow(row, person) {
   setDate(COL.birthText, COL.birthCode, person.birth, "יום הולדת")
   setText(COL.barParsha, person.barParsha, "פרשת בר מצווה", (a, b) => a === b)
 
+  // A deliberate deletion, only for a field the form did not fill with a new value.
+  const clearText = (name, key, index, label) => {
+    if (person.clear.indexOf(name) < 0 || person[key]) return
+    const current = String(row[index] == null ? "" : row[index]).trim()
+    if (!current) return
+    row[index] = ""
+    changes.push({ label, before: current, after: "" })
+  }
+  clearText("tribe", "tribe", COL.tribe, "שבט")
+  clearText("father", "father", COL.father, "שם אבא")
+  clearText("mother", "mother", COL.mother, "שם אמא")
+  clearText("wife", "wife", COL.wife, "שם אשה")
+  clearText("barParsha", "barParsha", COL.barParsha, "פרשת בר מצווה")
+  if (person.clear.indexOf("birth") >= 0 && !person.birth && String(row[COL.birthCode]).trim()) {
+    changes.push({ label: "יום הולדת", before: String(row[COL.birthText]), after: "" })
+    row[COL.birthText] = ""
+    row[COL.birthCode] = ""
+  }
+
   if (
     normName(person.first) !== normName(row[COL.first]) ||
     normName(person.last) !== normName(row[COL.last])
@@ -392,8 +415,16 @@ function mergeIntoRow(row, person) {
     notes.push('השם בטופס: "' + person.first + " " + person.last + '"')
   }
 
-  const existing = parseYahrzeits(row[COL.yzCode])
-  person.yahrzeits.forEach((item) => {
+  let existing = parseYahrzeits(row[COL.yzCode])
+  if (person.replaceYahrzeits) {
+    // The form loaded the whole list, so its list is the new list. Removed and added items go to the history.
+    const same = (a, b) => (a.who || "") === (b.who || "") && a.m === b.m && a.d === b.d && (a.y || 0) === (b.y || 0)
+    const label = (item) => (item.who ? item.who + ": " : "") + (item.text || item.m + " " + item.d)
+    const kept = existing.filter((old) => person.yahrzeits.some((item) => same(old, item)))
+    existing.filter((old) => kept.indexOf(old) < 0).forEach((old) => changes.push({ label: "יארצייט", before: label(old), after: "" }))
+    person.yahrzeits.filter((item) => !existing.some((old) => same(old, item))).forEach((item) => changes.push({ label: "יארצייט", before: "", after: label(item) }))
+    existing = person.yahrzeits.slice()
+  } else person.yahrzeits.forEach((item) => {
     const known = existing.some((old) => old.m === item.m && old.d === item.d && (old.y || 0) === (item.y || 0))
     if (!known) {
       existing.push(item)

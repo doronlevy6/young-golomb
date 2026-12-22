@@ -778,6 +778,7 @@ function clearFilledDetails() {
   state.barBook = ""
   state.barEditing = false
   state.yahrzeits = []
+  state.loaded = null
   state.matched = null
   els.phoneKnown.hidden = true
   renderDate("birth")
@@ -810,6 +811,18 @@ function acceptMatch(person, { automatic = false, partial = false } = {}) {
     who: item.who || "",
     date: { y: item.y || 0, m: item.m, d: item.d },
   }))
+  // What the list already holds, so a field the person empties is sent as a deliberate deletion.
+  // A partial match (details failed to load) knows nothing, so it can never delete anything.
+  state.loaded = partial
+    ? null
+    : {
+        tribe: person.tribe === "כהן" || person.tribe === "לוי" ? person.tribe : "",
+        father: person.father || "",
+        mother: person.mother || "",
+        wife: person.wife || "",
+        birth: Boolean(person.birth),
+        barParsha: person.barParsha || "",
+      }
   state.matched = normalizedNameKey()
   renderDate("birth")
   renderParsha()
@@ -856,6 +869,7 @@ function resetForm() {
   state.barBook = ""
   state.barEditing = false
   state.yahrzeits = []
+  state.loaded = null
   state.chosenRef = undefined
   state.matched = null
   state.dismissed.clear()
@@ -884,8 +898,20 @@ async function submitForm(event) {
     els.phone.focus()
     return
   }
+  const loaded = state.chosenRef > 0 ? state.loaded : null
+  const clear = []
+  if (loaded) {
+    if (loaded.tribe && !state.tribe) clear.push("tribe")
+    if (loaded.father && !els.father.value.trim()) clear.push("father")
+    if (loaded.mother && !els.mother.value.trim()) clear.push("mother")
+    if (loaded.wife && !els.wife.value.trim()) clear.push("wife")
+    if (loaded.birth && !state.birth) clear.push("birth")
+    if (loaded.barParsha && !state.barParsha) clear.push("barParsha")
+  }
   const payload = {
     action: "submit",
+    clear,
+    replaceYahrzeits: Boolean(loaded),
     tribe: state.tribe || "ישראל",
     last,
     first,
