@@ -12,6 +12,7 @@ PAGES_URL="https://doronlevy6.github.io/young-golomb/"
 node --check --input-type=module < app.js
 node --check --input-type=module < directory.js
 node --check --input-type=module < members.js
+node --check --input-type=module < aliyot.js
 node --check --input-type=module < pwa.js
 bash -n "$0"
 
@@ -39,6 +40,7 @@ text = path.read_text()
 text = re.sub(r'(app\.js\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
 text = re.sub(r'(directory\.js\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
 text = re.sub(r'(members\.js\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
+text = re.sub(r'(aliyot\.js\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
 text = re.sub(r'(pwa\.js\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
 text = re.sub(r'(styles\.css\?v=)[^"\']+', rf'\g<1>{asset_version}', text)
 path.write_text(text)

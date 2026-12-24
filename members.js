@@ -1535,6 +1535,7 @@ async function ensureParshas(start, end) {
     })
     ev.parshaRanges.push({ from, to })
     renderEvents()
+    document.dispatchEvent(new CustomEvent("golomb-events-updated"))
   } catch {
     // names and bar mitzvah placement are decoration; the other dates stay correct without them
   }
@@ -1647,6 +1648,29 @@ function warmUp() {
     .catch(() => {
       warmedUp = false
     })
+}
+
+// A small read-only bridge for the gabbai's aliyot tab (aliyot.js): who has a yahrzeit, birthday or
+// bar mitzvah portion in the week of a given Shabbat or holiday. Names, kind and years only.
+const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+window.golombEvents = {
+  async ready() {
+    await loadEvents()
+    for (let i = 0; i < 40 && ev.loading; i += 1) await sleepMs(150)
+    return Boolean(ev.people)
+  },
+  week(iso) {
+    if (!ev.people) return []
+    const time = Date.parse(`${iso}T12:00:00Z`)
+    if (Number.isNaN(time)) return []
+    return weekEvents(aliyahShabbat(time)).map((item) => ({
+      last: item.person.last,
+      first: item.person.first,
+      kind: item.kind,
+      who: item.who || "",
+      years: item.years || 0,
+    }))
+  },
 }
 
 if (viewEl && els.form) {

@@ -574,6 +574,10 @@ function doPost(event) {
     if (payload.action === "events") return jsonOutput(eventsResponse(), {})
     if (payload.action === "names") return jsonOutput(namesResponse(), {})
     if (payload.action === "submit") return jsonOutput(submitDetails(payload), {})
+    if (payload.action === "aliyot-status") return jsonOutput(aliyotStatus(), {})
+    if (payload.action === "aliyot-setup") return jsonOutput(aliyotSetup(payload), {})
+    if (payload.action === "aliyot-list") return jsonOutput(aliyotList(payload), {})
+    if (payload.action === "aliyot-set") return jsonOutput(aliyotSet(payload), {})
     if (payload.action === "import") return jsonOutput(importMaster(payload), {})
     return jsonOutput({ ok: false, error: "action" }, {})
   } catch (error) {

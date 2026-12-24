@@ -35,6 +35,7 @@ const timesViewEl = document.getElementById("times-view")
 const navigatorViewEl = document.getElementById("navigator-view")
 const businessViewEl = document.getElementById("business-view")
 const detailsViewEl = document.getElementById("details-view")
+const aliyotViewEl = document.getElementById("aliyot-view")
 const todayInfoEl = document.getElementById("today-info")
 const timesDateInput = document.getElementById("times-date-input")
 const timesCalendarButton = document.getElementById("times-calendar-button")
@@ -139,6 +140,7 @@ const appModes = {
   navigator: "navigator",
   business: "business",
   details: "details",
+  aliyot: "aliyot",
 }
 const timesSettingsStorageKey = "torah-scroll-navigator.times-settings.v1"
 const defaultTimesGreeting = "שבת שלום ומועדים לשמחה!"
@@ -1199,6 +1201,7 @@ function setTimesCopyStatus(message, mode = "") {
 function modeFromHash() {
   if (location.hash === "#business") return appModes.business
   if (location.hash === "#details") return appModes.details
+  if (location.hash === "#aliyot") return appModes.aliyot
   return appState.mode
 }
 
@@ -1217,10 +1220,14 @@ function setAppMode(mode) {
   if (detailsViewEl) {
     detailsViewEl.hidden = appState.mode !== appModes.details
   }
+  if (aliyotViewEl) {
+    aliyotViewEl.hidden = appState.mode !== appModes.aliyot
+  }
 
   const isBusiness = appState.mode === appModes.business
   const isDetails = appState.mode === appModes.details
-  const customTitle = isBusiness ? "עסקים בקהילת גולומב" : isDetails ? "פרטי משפחה" : ""
+  const isAliyot = appState.mode === appModes.aliyot
+  const customTitle = isBusiness ? "עסקים בקהילת גולומב" : isDetails ? "פרטי משפחה" : isAliyot ? "עליות לתורה" : ""
   const heroTitleEl = document.querySelector(".hero h1")
   const heroEyebrowEl = document.querySelector(".hero .eyebrow")
   if (heroTitleEl) heroTitleEl.textContent = customTitle || "ניווט ספר תורה"
@@ -1230,7 +1237,9 @@ function setAppMode(mode) {
     history.replaceState(null, "", "#business")
   } else if (isDetails) {
     history.replaceState(null, "", "#details")
-  } else if (location.hash === "#business" || location.hash === "#details") {
+  } else if (isAliyot) {
+    history.replaceState(null, "", "#aliyot")
+  } else if (location.hash === "#business" || location.hash === "#details" || location.hash === "#aliyot") {
     history.replaceState(null, "", location.pathname + location.search)
   }
 
